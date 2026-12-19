@@ -3,6 +3,9 @@
 import { loadToday } from "./steps.js";
 
 export const BAR = { width: 560, height: 56, maxHeight: 420, bottomGap: 96 };
+// Space the bar needs besides the answer: panel padding and borders, sources,
+// the Copy row, a note, the input row and the frame's padding.
+export const CHROME_BUDGET = 215;
 export const BAR_OPTIONS = {
   frame: false, transparent: true, alwaysOnTop: true, hasShadow: false, resizable: false,
   width: BAR.width, height: BAR.height,

@@ -30,7 +30,7 @@ export function makeFake(settings, note) {
       for (let i = 0; i < words.length; i++) {
         await wait(3000 / words.length, signal);
         text += (i ? " " : "") + words[i];
-        onText?.(text);
+        onText?.({ text, delta: words[i] });
       }
       return { text, sources: [] };
     }
@@ -38,7 +38,7 @@ export function makeFake(settings, note) {
     const text = mode === "long"
       ? Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long answer.`).join("\n")
       : "It is about 21 degrees and sunny in Lisbon right now.";
-    onText?.(text);
+    onText?.({ text, delta: text });
     const sources = mode === "sources" ? [
       { url: "https://www.example.com/weather", title: "Example Weather" },
       { url: "https://news.example.org/lisbon", title: "" },

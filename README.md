@@ -20,7 +20,7 @@ It can't:
 
 - read your earlier dailyOS entries, projects or library
 - touch the Mac itself: files, other apps, the clipboard (beyond Copy)
-- keep anything: no history, no settings, nothing stored. Questions you ask never carry your dailyOS data.
+- keep anything: no history, no settings, nothing stored. The web-search call never carries your dailyOS data; the quick read sees only your message, today's date and your habit names.
 
 ## How it works
 
@@ -33,15 +33,15 @@ See [the design](docs/superpowers/specs/2026-12-19-balloon-design.md) and [ADR 0
 
 ## Add your own copy
 
-1. In the Claude desktop app, ask Claude to create an artifact from this repository's page files (`index.html`, `css/bar.css` and the files in `js/`), titled Balloon, with these capabilities:
+1. To log, connect dailyOS from Claude's connector directory first. Without it, asking still works.
+2. In the Claude desktop app, ask Claude to create an artifact from this repository's page files (`index.html`, `css/bar.css` and the files in `js/`), titled Balloon, with these capabilities:
    ```json
    {"desktop": {}, "sample": {"webSearch": true},
     "mcp": {"servers": [{"server": "dailyOS", "tools": ["get_today", "log"]}]},
     "ui": {"claims": "all"}}
    ```
-2. Open the artifact and choose **Install as app**.
-3. Open Balloon and press **Set up**. Allow floating over other apps and the shortcut, then allow Balloon to use Claude and dailyOS when asked.
-4. To log, connect dailyOS from Claude's connector directory first. Without it, asking still works.
+3. Open the artifact and choose **Install as app**.
+4. Open Balloon and press **Set up**. Allow floating over other apps and the shortcut, then allow Balloon to use Claude and dailyOS when asked.
 
 If another app already uses Option + Shift + X (Claude's own "Message Claude from anywhere" may), Balloon says so. Free the shortcut there and reopen Balloon.
 

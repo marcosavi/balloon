@@ -70,7 +70,7 @@ test("askQuestion", async () => {
   const s = make({ text: "18 Oct.", sources: [{ url: "https://a.com", title: "A" }, { url: "http://b.com", title: "B" }] });
   const r = await askQuestion([], "when?", s, { canSearch: true, onText, signal: ctl.signal });
   deepEqual(r, { text: "18 Oct.", sources: [{ url: "https://a.com", title: "A" }] });
-  deepEqual(s.calls[0].o, { cache: false, webSearch: true, onText, signal: ctl.signal });
+  deepEqual({ ...s.calls[0].o, onText: typeof s.calls[0].o.onText }, { cache: false, webSearch: true, onText: "function", signal: ctl.signal });
   deepEqual(s.calls[0].i, askTurns([], "when?"));
 
   const s2 = make({ text: "x" });
@@ -78,6 +78,19 @@ test("askQuestion", async () => {
   deepEqual(r2, { text: "x", sources: [] });
   ok(!("webSearch" in s2.calls[0].o));
   ok(!("modelTier" in s2.calls[0].o));
+});
+
+test("askQuestion hands the page the whole text, whichever form onText is called in", async () => {
+  const sample = async (i, o) => {
+    o.onText({ text: "Hel", delta: "Hel" });
+    o.onText({ text: "Hello", delta: "lo" });
+    o.onText("Hello!");
+    return { text: "Hello!" };
+  };
+  const seen = [];
+  await askQuestion([], "hi", sample, { canSearch: false, onText: (t) => seen.push(t) });
+  deepEqual(seen, ["Hel", "Hello", "Hello!"]);
+  await askQuestion([], "hi", async () => ({ text: "x" }), { canSearch: false });
 });
 
 test("saveLog", async () => {

@@ -27,7 +27,7 @@ body {
 #app[data-phase="saved"] .input-row { display: none; }
 .panel:empty { display: none; }
 .panel { padding: 12px 16px 4px; border-bottom: 1px solid #2c2c34; }
-.answer-scroll { max-height: 360px; overflow-y: auto; }
+.answer-scroll { max-height: 200px; overflow-y: auto; }
 .answer { white-space: pre-wrap; overflow-wrap: anywhere; }
 .status { color: #8a8a96; }
 .note, .error { margin-top: 8px; font-size: 13px; color: #d9b36a; }
@@ -52,7 +52,7 @@ button:disabled { opacity: .5; cursor: default; }
 button:focus-visible { outline: 2px solid #a99bff; outline-offset: 1px; }
 .preview { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
 .preview dt { color: #8a8a96; }
-.preview dd { margin: 0; overflow-wrap: anywhere; }
+.preview dd { margin: 0; overflow-wrap: anywhere; max-height: 200px; overflow-y: auto; white-space: pre-wrap; }
 .saved-line { padding-bottom: 8px; }
 #app[data-phase="saved"] .panel { border-bottom: 0; }
 @media (prefers-reduced-motion: no-preference) {

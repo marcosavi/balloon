@@ -1,6 +1,6 @@
 # Balloon: a one-line Claude bar for the Mac (first version)
 
-Date: 2026-12-19. Status: design, nothing built yet.
+Date: 2026-12-19. Status: the first version is built and in testing on the Mac.
 The build choices are recorded in `docs/adr/0001-simple-first-version.md`.
 
 ## Why

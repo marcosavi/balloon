@@ -1,6 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ensureOptions, SETUP_OPTIONS, BAR_OPTIONS } from "../js/window.js";
+import { readFileSync } from "node:fs";
+import { ensureOptions, SETUP_OPTIONS, BAR_OPTIONS, BAR, CHROME_BUDGET } from "../js/window.js";
+
+const css = readFileSync(new URL("../css/bar.css", import.meta.url), "utf8");
+const cap = (selector) => Number(new RegExp(`${selector}[^}]*max-height:\\s*(\\d+)px`).exec(css)?.[1]);
+
+test("the tallest answer plus the rest of the bar fits the window", () => {
+  assert.ok(cap("\\.answer-scroll") + CHROME_BUDGET <= BAR.maxHeight);
+});
+
+test("the preview's text scrolls so Confirm and Cancel stay in view", () => {
+  assert.ok(cap("\\.preview dd") + CHROME_BUDGET <= BAR.maxHeight);
+  assert.match(css, /\.preview dd[^}]*overflow-y:\s*auto/);
+});
 
 const fake = (applied) => {
   const calls = [];

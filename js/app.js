@@ -30,6 +30,7 @@ let barMode = false;
 let shown = false;
 let lastFit = 0;
 let deskEl = null;
+let fitNote = false;
 
 let hideWindow = () => {};
 export function setHideWindow(fn) { hideWindow = typeof fn === "function" ? fn : () => {}; }
@@ -65,7 +66,13 @@ function fit(force) {
   const height = contentHeight(root) + noteHeight + FRAME_PAD;
   if (!force && height === lastFit) return;
   lastFit = height;
-  fitBar(desktop, height).catch((e) => deskNote(desktopLine(e)));
+  fitBar(desktop, height).then(() => {
+    if (fitNote && deskEl) { deskEl.remove(); deskEl = null; fitNote = false; }
+  }, (e) => {
+    if (String((e && e.message) || e).startsWith("ECANCELED")) return; // window hidden
+    fitNote = true;
+    deskNote(desktopLine(e));
+  });
 }
 
 function ensureToday() {
@@ -91,7 +98,7 @@ function reset() {
 
 export function open() {
   // The shortcut came back within the 1 s after a save: start clean.
-  if (state.phase === "saved") reset();
+  if (state.phase === "saved" && state.ok) reset();
   clearTimeout(closeTimer);
   box.focus();
   ensureToday();
@@ -203,6 +210,12 @@ async function copy(btn) {
 
 function onKeydown(event) {
   if (event.isComposing) return;
+  // Return alone never confirms, not even through a focused button.
+  if ((event.key === "Enter" || event.key === " ") && !event.metaKey
+      && (state.phase === "preview" || state.phase === "saving")) {
+    event.preventDefault();
+    return;
+  }
   const action = keyAction({ key: event.key, metaKey: event.metaKey }, state.phase);
   if (!action) return;
   event.preventDefault();

@@ -25,7 +25,12 @@ export async function readMessage(message, today, sample, signal) {
 }
 
 export async function askQuestion(history, message, sample, { canSearch, onText, signal }) {
-  const options = { cache: false, onText, signal };
+  // The platform calls onText({text, delta}); the page wants the whole text.
+  const wrapped = typeof onText === "function"
+    ? (u) => onText(typeof u === "string" ? u : u && typeof u.text === "string" ? u.text : "")
+    : undefined;
+  const options = { cache: false, signal };
+  if (wrapped) options.onText = wrapped;
   if (canSearch) options.webSearch = true;
   const res = await sample(askTurns(history, message), options);
   const sources = (res.sources || [])

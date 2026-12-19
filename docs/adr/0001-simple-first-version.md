@@ -1,6 +1,6 @@
 # ADR-0001: A first version with two fixed steps and no tool loop
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-19
 **Deciders:** Marco Casagrande
 
@@ -60,9 +60,9 @@ states to get wrong around Confirm.
 no search call ever carries dailyOS data; nothing depends on unknown
 platform behavior.
 **Cons:** a message that both logs and asks does only one; the quick
-read can pick wrong (a log read as a question just gets an answer, and
-he can say "log it"; a question read as a log leaves nothing that
-passes the checks, or shows a preview he cancels).
+read can pick wrong (a log read as a question just gets an answer; a
+question read as a log leaves nothing that passes the checks, or shows
+a preview he cancels).
 
 ### Option C: The user picks the mode (e.g. a prefix or a key)
 
