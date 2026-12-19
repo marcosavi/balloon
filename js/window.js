@@ -35,14 +35,12 @@ let optionsAsked = false;
 
 // setOptions rebuilds the window and reloads the page when options differ,
 // so ask at most once per load and only when `applied` really differs.
-// Width and height are left out of the comparison: fitBar changes them.
 export async function ensureOptions(desktop, want) {
   if (optionsAsked) return;
   const { applied } = await desktop.window.getOptions();
-  const same = (key) => (applied && applied[key] !== undefined ? applied[key] : DEFAULTS[key])
-    === (want[key] !== undefined ? want[key] : DEFAULTS[key]);
-  const differs = Object.keys(DEFAULTS).some((k) => !same(k));
-  if (!differs) return;
+  const value = (o, key) => (o && o[key] !== undefined ? o[key] : DEFAULTS[key]);
+  const keys = new Set([...Object.keys(DEFAULTS), ...Object.keys(want)]);
+  if ([...keys].every((k) => value(applied, k) === value(want, k))) return;
   optionsAsked = true;
   await desktop.window.setOptions(want);
 }

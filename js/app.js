@@ -4,6 +4,8 @@ import { render, contentHeight } from "./view.js";
 import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUT } from "./window.js";
 
 const AUTO_CLOSE_MS = 1000;
+const FRAME_PAD = 20; // #app's 10 px padding above and below the bar
+const NOTE_GAP = 8;   // .desk-note's bottom margin
 
 const fresh = () => ({
   phase: "idle", history: [], answer: null, pending: null,
@@ -54,11 +56,13 @@ function deskNote(line) {
     appEl.prepend(deskEl);
   }
   deskEl.textContent = line;
+  fit(false);
 }
 
 function fit(force) {
   if (!barMode || !desktop) return;
-  const height = contentHeight(root) + 20;
+  const noteHeight = deskEl ? Math.ceil(deskEl.getBoundingClientRect().height) + NOTE_GAP : 0;
+  const height = contentHeight(root) + noteHeight + FRAME_PAD;
   if (!force && height === lastFit) return;
   lastFit = height;
   fitBar(desktop, height).catch((e) => deskNote(desktopLine(e)));
@@ -262,7 +266,15 @@ function showSetup(d) {
   async function run() {
     go.disabled = true;
     lines.replaceChildren();
-    const result = await runSetup(d, sample, mcp);
+    await ready;
+    let result;
+    try {
+      result = await runSetup(d, sample, mcp);
+    } catch (e) {
+      add(desktopLine(e), "warn");
+      go.disabled = false;
+      return;
+    }
     let states = {};
     try { states = await d.permissions.state(); } catch (e) { add(desktopLine(e), "warn"); }
     const missing = [];
