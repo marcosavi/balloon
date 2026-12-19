@@ -1,5 +1,7 @@
 import { checkLog, toLogArgs, savedLine, errorLine, httpsLink } from "./rules.js";
-import { readPrompt, askTurns } from "./prompts.js";
+import { readPrompt, askTurns, sortPrompt, appsTurns, SORT_KINDS } from "./prompts.js";
+import { buildTools, makeRecorder, previewFields, resultLine } from "./actions.js";
+import { previewLines } from "./rules.js";
 
 const SERVER = "dailyOS";
 
@@ -54,5 +56,57 @@ export async function saveLog(log, mcp) {
     return savedLine(payload || {}, log);
   } catch {
     return { line: errorLine("save_failed"), ok: false };
+  }
+}
+
+// One quick call sorts a line. Anything unexpected is a web question, which can change nothing.
+export async function sortLine(message, today, sample, present, signal) {
+  if (!present.length) return "web";
+  try {
+    const raw = await sample.json(sortPrompt(message, today, present), { modelTier: "quick", cache: false, signal });
+    return raw && SORT_KINDS.includes(raw.type) ? raw.type : "web";
+  } catch (e) {
+    if (e && e.code === "invalid_json") return "web";
+    throw e;
+  }
+}
+
+export function askWeb(history, message, sample, options) {
+  return askQuestion(history, message, sample, options);
+}
+
+// A question (readOnly) gets read tools only; an action may record one change, never send it.
+export async function askApps(history, message, sample, { present, mcp, readOnly = false, onText, signal, today = null }) {
+  const recorder = makeRecorder({ today, checkLog, toLogArgs });
+  const tools = buildTools(present, recorder, mcp, { readOnly })
+    .map(({ name, description, inputSchema, execute }) => ({ name, description, inputSchema, execute }));
+  const options = { cache: false, signal, tools };
+  if (typeof onText === "function") options.onText = (u) => onText(u && typeof u.text === "string" ? u.text : "");
+  const res = await sample(appsTurns(history, message), options);
+  return { text: res.text, change: readOnly ? null : recorder.pending(), tooMany: recorder.tooMany() };
+}
+
+const toLog = (a) => ({ text: a.text || "", habits: a.habits_done || [], minutes: a.deep_work_minutes || null, date: a.date || null });
+
+export function changePreview(change) {
+  return change.server === "dailyOS" && change.tool === "log" ? previewLines(toLog(change.args)) : previewFields(change);
+}
+
+const FAILED = { Gmail: "send_failed", "Google Calendar": "calendar_failed", dailyOS: "save_failed" };
+const MISSING = new Set(["server_not_connected", "server_not_found", "needs_reauth", "not_in_manifest"]);
+
+// Sends the recorded change once. Never retried here: a failure is a line, and the person retypes.
+export async function confirmChange(change, mcp) {
+  const args = structuredClone(change.args);
+  if (change.tool === "delete_event") delete args.summary;
+  // Calendar would email every guest by default; the preview doesn't ask about that.
+  if (change.server === "Google Calendar" && (change.tool === "update_event" || change.tool === "delete_event")) args.notificationLevel = "NONE";
+  try {
+    const { payload } = await mcp.callTool(change.server, change.tool, args);
+    if (change.server === "dailyOS" && change.tool === "log") return savedLine(payload || {}, toLog(change.args));
+    return { line: resultLine(change), ok: true };
+  } catch (e) {
+    if (e && MISSING.has(e.code)) return { line: `Connect ${change.server} in Claude to use this.`, ok: false };
+    return { line: errorLine(FAILED[change.server] || "save_failed"), ok: false };
   }
 }

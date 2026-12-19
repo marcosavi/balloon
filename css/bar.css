@@ -48,7 +48,19 @@ body {
   overflow: hidden;
 }
 .input-row { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 48px; }
-.spark { color: var(--accent); font-size: 16px; }
+.spark { color: var(--accent); font-size: 16px; background: none; border: 0; padding: 0; cursor: pointer; line-height: 1; }
+.spark:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+/* The apps row: one quiet line, names with a dot, the state on the right. */
+.apps-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0 10px; }
+.apps-bar:not(:last-child) { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.apps { display: flex; flex-wrap: wrap; gap: 14px; }
+.chip { font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
+.chip.on { color: var(--text-2); }
+.chip.on::before { background: var(--ok); }
+.chip.off { color: var(--muted); }
+.chip.off::before { border: 1px solid var(--muted); box-sizing: border-box; }
+.apps-hint { color: var(--muted); font-size: 12px; white-space: nowrap; }
 #box {
   flex: 1; min-width: 0; height: 100%;
   background: transparent; border: 0; outline: 0;
@@ -63,7 +75,7 @@ body {
 .panel { padding: 12px 16px 4px; border-bottom: 1px solid var(--line); }
 .answer-scroll { max-height: 200px; overflow-y: auto; }
 .answer { white-space: pre-wrap; overflow-wrap: anywhere; }
-.status { color: var(--muted); }
+.status { color: var(--muted); padding-bottom: 8px; }
 .note, .error { margin-top: 8px; font-size: 13px; color: var(--warn); }
 .warn { color: var(--warn); }
 .ok { color: var(--ok); }
@@ -74,7 +86,7 @@ body {
   background: var(--raised); border-radius: 10px; padding: 2px 9px;
 }
 .sources a:hover { color: var(--text); text-decoration: underline; }
-.actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 0 8px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 0 8px; }
 button {
   font: inherit; font-size: 13px; color: var(--text); cursor: pointer;
   background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px;
@@ -83,11 +95,18 @@ button:hover:not(:disabled) { background: var(--raised-hover); }
 button.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
 button.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
+button.ghost { background: none; border-color: transparent; color: var(--muted); font-size: 12px; padding: 4px 8px; }
+button.ghost:hover:not(:disabled) { background: var(--raised); color: var(--text); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .preview { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
 .preview dt { color: var(--muted); }
 .preview dd { margin: 0; overflow-wrap: anywhere; max-height: 200px; overflow-y: auto; white-space: pre-wrap; }
 .saved-line { padding-bottom: 8px; }
+.saved-line.ok { color: var(--ok); }
+@media (prefers-reduced-motion: no-preference) {
+  .saved-line.ok { animation: saved-fade 2s ease-in forwards; }
+}
+@keyframes saved-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 #app[data-phase="saved"] .panel { border-bottom: 0; }
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background .12s; }
@@ -103,3 +122,29 @@ body.setup { background: var(--page); }
 .setup-card p { margin: 0 0 12px; color: var(--text-2); }
 .setup-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .setup-lines .warn, .setup-lines .note { color: var(--warn); }
+
+/* An app that refuses dragHeight keeps a 28 px drag strip at the top of the
+   window. Over a 50 px bar it covers the spark and the box, so a click with a
+   slight move dragged the window. Nothing in the bar drags it. */
+.bar, .bar * { app-region: no-drag; -webkit-app-region: no-drag; }
+
+/* Sections: each block in the panel has its own edge. */
+.answer-scroll + .sources, .answer-scroll + .actions { border-top: 0; }
+.preview { padding: 4px 0 2px; }
+.panel { background: rgba(0, 0, 0, 0.10); }
+
+/* The spark says what the bar is doing: lit while the apps row is open,
+   breathing while Claude thinks. */
+.spark { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; transition: background .18s, transform .25s, color .18s; }
+.spark:hover { background: var(--raised); }
+.spark[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); transform: rotate(45deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* What appears in the panel slides up into place, so a change is seen. */
+  .panel.fresh > * { animation: rise .18s ease-out both; }
+  .panel.fresh > *:nth-child(2) { animation-delay: .03s; }
+  .panel.fresh > *:nth-child(3) { animation-delay: .06s; }
+  #app[data-phase="thinking"] .spark { animation: breathe 1.2s ease-in-out infinite; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }

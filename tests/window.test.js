@@ -158,3 +158,49 @@ test("an unknown window error says what it was", async () => {
   const { desktopLine } = await import("../js/window.js");
   assert.equal(desktopLine(new Error("EFOO: screen asleep")), "Couldn't set up the window (screen asleep).");
 });
+
+test("the bar joins the current desktop before it shows, so the screen doesn't switch", async () => {
+  const { showBar } = await import("../js/window.js");
+  const calls = [];
+  const d = { window: {
+    setVisibleOnAllWorkspaces: async (v, o) => { calls.push(["all", v, o]); },
+    show: async () => { calls.push(["show"]); },
+  } };
+  await showBar(d);
+  assert.deepEqual(calls, [["all", true, { visibleOnFullScreen: true }], ["show"]]);
+});
+
+test("the bar still shows when joining every desktop is refused", async () => {
+  const { showBar } = await import("../js/window.js");
+  let shown = false;
+  const d = { window: {
+    setVisibleOnAllWorkspaces: async () => { throw new Error("ENOSYS: off"); },
+    show: async () => { shown = true; },
+  } };
+  await showBar(d);
+  assert.equal(shown, true);
+});
+
+test("nothing in the bar drags the window, even with the app's drag strip", () => {
+  assert.match(css, /\.bar, \.bar \* \{[^}]*-webkit-app-region:\s*no-drag/);
+});
+
+test("a bar that is up grows and shrinks from the bottom edge it was placed at", async () => {
+  const { growBar, BAR } = await import("../js/window.js");
+  const sets = [];
+  const d = { window: { setBounds: async (b) => { sets.push(b); } } };
+  const anchor = { x: 300, bottom: 750 };
+  await growBar(d, 190, anchor);
+  await growBar(d, 50, anchor);
+  await growBar(d, 190, anchor);
+  assert.deepEqual(sets.map((b) => b.y + b.height), [750, 750, 750]);
+  assert.deepEqual(sets[0], { x: 300, y: 560, width: BAR.width, height: 190 });
+});
+
+test("placing the bar gives the edge it grows from", async () => {
+  const { fitBar, BAR } = await import("../js/window.js");
+  const d = { screen: { getAllDisplays: async () => [{ bounds: { x: 0, y: 0 }, workArea: { x: 0, y: 25, width: 1440, height: 875 } }] },
+    window: { setBounds: async () => {} } };
+  const anchor = await fitBar(d, 50);
+  assert.deepEqual(anchor, { x: Math.round((1440 - BAR.width) / 2), bottom: 25 + 875 - BAR.bottomGap });
+});

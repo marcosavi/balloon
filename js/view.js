@@ -1,4 +1,5 @@
-import { previewLines, httpsLink } from "./rules.js";
+import { previewLines, httpsLink, confirmText } from "./rules.js";
+import { changePreview } from "./steps.js";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -22,6 +23,21 @@ function button(label, className, onClick, disabled) {
 export function render(root, state, handlers) {
   root.replaceChildren();
   const { phase, answer } = state;
+
+  if (state.apps) {
+    const bar = el("div", "apps-bar");
+    const row = el("div", "apps");
+    for (const c of state.apps.chips) {
+      const chip = el("span", `chip ${c.on ? "on" : "off"}`, c.label);
+      chip.title = c.on ? `${c.label} is connected` : `Connect ${c.label} in Claude to use it`;
+      row.append(chip);
+    }
+    const off = state.apps.chips.filter((c) => !c.on).map((c) => c.label);
+    const hint = !state.apps.checked ? "Couldn't check your apps"
+      : off.length ? `Connect ${off.join(" and ")} in Claude's settings` : "All connected";
+    bar.append(row, el("div", "apps-hint", hint));
+    root.append(bar);
+  }
 
   if (phase === "thinking" && !(answer && answer.text)) {
     root.append(el("div", "status", "Thinking…"));
@@ -49,7 +65,7 @@ export function render(root, state, handlers) {
       root.append(list);
     }
     const actions = el("div", "actions");
-    actions.append(button("Copy", "", (e) => handlers.onCopy(e.currentTarget)));
+    actions.append(button("Copy", "ghost", (e) => handlers.onCopy(e.currentTarget)));
     root.append(actions);
   }
 
@@ -58,15 +74,19 @@ export function render(root, state, handlers) {
 
   if (phase === "preview" || phase === "saving") {
     const dl = el("dl", "preview");
-    for (const [label, value] of previewLines(state.pending)) {
-      dl.append(el("dt", "", label), el("dd", "", value));
+    const rows = state.change ? changePreview(state.change) : previewLines(state.pending);
+    for (const [label, value] of rows) {
+      const dd = el("dd", "", value);
+      dd.title = String(value);
+      dl.append(el("dt", "", label), dd);
     }
     root.append(dl);
     const saving = phase === "saving";
     const actions = el("div", "actions");
     actions.append(
+      button("Edit", "", handlers.onEdit, saving),
       button("Cancel", "", handlers.onCancel, saving),
-      button(saving ? "Saving…" : `Confirm ${handlers.confirmLabel || "⌘↩"}`, "primary", handlers.onConfirm, saving),
+      button(saving ? "Saving…" : confirmText(state.change, handlers.confirmLabel || "⌘↩"), "primary", handlers.onConfirm, saving),
     );
     root.append(actions);
   }

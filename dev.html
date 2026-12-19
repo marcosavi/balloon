@@ -15,13 +15,13 @@
 </style>
 </head>
 <body>
-<div id="dev"><strong>Fake Claude</strong><div id="controls"></div><button type="button" id="clear">Clear log</button> <button type="button" id="fire">Shortcut</button> <button type="button" id="blur">Blur</button> <button type="button" id="reset">Reset desktop</button><pre id="calls"></pre></div>
+<div id="dev"><strong>Fake Claude</strong><div style="color:#a9a9b5;margin:4px 0">Fake Gmail, Calendar and dailyOS. Every connector change is logged as WRITE: none should appear before Confirm.</div><div id="controls"></div><button type="button" id="clear">Clear log</button> <button type="button" id="fire">Shortcut</button> <button type="button" id="blur">Blur</button> <button type="button" id="reset">Reset desktop</button><pre id="calls"></pre></div>
 <main id="app" data-phase="idle">
   <section class="bar">
     <div id="panel" class="panel" aria-live="polite"></div>
     <div class="input-row">
-      <span class="spark" aria-hidden="true">✦</span>
-      <input id="box" type="text" autocomplete="off" spellcheck="false" placeholder="Ask, or tell dailyOS what you did" aria-label="Message">
+      <button id="spark" class="spark" type="button" aria-label="Show connected apps" title="Connected apps (or type /)">✦</button>
+      <input id="box" type="text" autocomplete="off" spellcheck="false" placeholder="Ask, email, add an event, or log your day" aria-label="Message">
     </div>
   </section>
 </main>

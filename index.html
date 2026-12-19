@@ -4,8 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Balloon</title>
-<meta name="claude:search" content="A one-line bar that floats over other apps on a Mac or Windows PC. Type or dictate a question and read a short answer with its sources, or tell it what you did and confirm a log in dailyOS. Like a small command bar or launcher.">
+<meta name="claude:search" content="A one-line bar that floats over other apps on a Mac or Windows PC. Type or dictate a question and read a short answer with its sources, or ask it to send an email, add a calendar event or log in dailyOS, each shown first and done only when you confirm. Like a small command bar or launcher.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["overlay", "shortcuts"]}</script>
+<!-- The capabilities to declare for the artifact (README, "Add your own copy"). tests/declaration.test.js keeps them equal to js/actions.js. -->
+<script type="application/json" id="balloon-capabilities">{"desktop": {}, "sample": {"webSearch": true},
+ "mcp": {"servers": [
+  {"server": "Gmail", "tools": ["search_threads", "get_thread", "send_message", "reply"]},
+  {"server": "Google Calendar", "tools": ["list_events", "search_events", "create_event", "update_event", "delete_event"]},
+  {"server": "dailyOS", "tools": ["get_today", "recall", "log", "update_task", "remove"]}]},
+ "ui": {"claims": "all"}}</script>
 <link rel="stylesheet" href="css/bar.css">
 </head>
 <body>
@@ -13,8 +20,8 @@
   <section class="bar">
     <div id="panel" class="panel" aria-live="polite"></div>
     <div class="input-row">
-      <span class="spark" aria-hidden="true">✦</span>
-      <input id="box" type="text" autocomplete="off" spellcheck="false" placeholder="Ask, or tell dailyOS what you did" aria-label="Message">
+      <button id="spark" class="spark" type="button" aria-label="Show connected apps" title="Connected apps (or type /)">✦</button>
+      <input id="box" type="text" autocomplete="off" spellcheck="false" placeholder="Ask, email, add an event, or log your day" aria-label="Message">
     </div>
   </section>
 </main>

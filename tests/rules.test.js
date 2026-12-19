@@ -90,3 +90,27 @@ test("a log dailyOS can't take says nothing was logged", async () => {
   const { errorLine } = await import("../js/rules.js");
   equal(errorLine("dailyos_log"), "Couldn't reach dailyOS, so nothing was logged. Try again.");
 });
+
+test("opening the bar again starts a new chat, unless a change is still being sent", async () => {
+  const { startsFresh } = await import("../js/rules.js");
+  for (const phase of ["idle", "thinking", "answer", "preview", "saved", "error"]) equal(startsFresh(phase), true, phase);
+  equal(startsFresh("saving"), false);
+});
+
+test("the apps row shows each app Balloon can use, on or off", async () => {
+  const { connectorChips } = await import("../js/rules.js");
+  deepEqual(connectorChips(["Gmail", "dailyOS"]), [
+    { label: "Gmail", on: true },
+    { label: "Calendar", on: false },
+    { label: "dailyOS", on: true },
+  ]);
+  deepEqual(connectorChips([]).map((c) => c.on), [false, false, false]);
+});
+
+test("a lone slash opens the apps row and is never sent", async () => {
+  const { isAppsCommand } = await import("../js/rules.js");
+  equal(isAppsCommand("/"), true);
+  equal(isAppsCommand(" / "), true);
+  equal(isAppsCommand("/ what's next"), false);
+  equal(isAppsCommand("a/b"), false);
+});

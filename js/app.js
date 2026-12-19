@@ -1,15 +1,15 @@
-import { errorLine, keyAction } from "./rules.js";
-import { loadToday, standInToday, readMessage, askQuestion, saveLog } from "./steps.js";
+import { errorLine, keyAction, keyFromEvent, oneShot, presentServers, SAVED_FADE_MS, startsFresh, connectorChips, isAppsCommand } from "./rules.js";
+import { loadToday, standInToday, readMessage, askQuestion, saveLog, sortLine, askApps, confirmChange } from "./steps.js";
 import { render, contentHeight } from "./view.js";
-import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUTS, systemOf, guessSystem, windowHeight } from "./window.js";
+import { needsSetup, ensureOptions, runSetup, startBar, showBar, fitBar, growBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUTS, systemOf, guessSystem, windowHeight } from "./window.js";
 
-const AUTO_CLOSE_MS = 1000;
 const FRAME_PAD = 0;  // the bar fills the window: no padding around it
 const NOTE_GAP = 8;   // .desk-note's bottom margin
 
 const fresh = () => ({
   phase: "idle", history: [], answer: null, pending: null,
-  message: "", line: "", note: "", ok: true,
+  message: "", line: "", note: "", ok: true, change: null,
+  apps: null,
 });
 
 let state = fresh();
@@ -21,6 +21,11 @@ let today = null;
 let todayPromise = null;
 let controller = null;
 let closeTimer = null;
+let confirmOnce = null;
+let previewShownAt = 0;  // a confirm key pressed before the preview showed doesn't count  // one press per preview: no double send
+let present = null;
+let lastShape = "";
+let anchor = null; // where the bar was placed: it grows up from there
 let noteShown = false;
 let box = null;
 let root = null;
@@ -36,15 +41,21 @@ let fitNote = false;
 let hideWindow = () => {};
 export function setHideWindow(fn) { hideWindow = typeof fn === "function" ? fn : () => {}; }
 
-const handlers = { onConfirm: () => confirm(), onCancel: () => cancel(), onCopy: (btn) => copy(btn) };
+const handlers = { onConfirm: () => confirm(), onCancel: () => cancel(), onEdit: () => edit(), onCopy: (btn) => copy(btn) };
 
 function draw() {
   appEl.dataset.phase = state.phase;
+  const spark = document.getElementById("spark");
+  if (spark) spark.setAttribute("aria-pressed", String(Boolean(state.apps)));
   // A streaming answer redraws often: keep its scroll place, and don't
   // let a screen reader read every partial version.
   const before = root.querySelector(".answer-scroll");
   const top = before ? before.scrollTop : 0;
   root.setAttribute("aria-live", state.phase === "thinking" ? "off" : "polite");
+  // Motion only when what the panel shows changes, not on each streamed word.
+  const shape = `${state.phase}|${Boolean(state.apps)}|${Boolean(state.answer && state.answer.text)}`;
+  root.classList.toggle("fresh", shape !== lastShape);
+  lastShape = shape;
   render(root, state, { ...handlers, confirmLabel: keys.confirm });
   const after = root.querySelector(".answer-scroll");
   if (after && top) after.scrollTop = top;
@@ -67,7 +78,8 @@ function fit(force) {
   const height = windowHeight(contentHeight(root) + noteHeight + FRAME_PAD, state.phase);
   if (!force && height === lastFit) return;
   lastFit = height;
-  fitBar(desktop, height).then(() => {
+  const placing = force || !anchor;
+  (placing ? fitBar(desktop, height).then((a) => { anchor = a; }) : growBar(desktop, height, anchor)).then(() => {
     if (fitNote && deskEl) { deskEl.remove(); deskEl = null; fitNote = false; }
   }, (e) => {
     if (String((e && e.message) || e).startsWith("ECANCELED")) return; // window hidden
@@ -94,6 +106,8 @@ function reset() {
   controller = null;
   clearTimeout(closeTimer);
   state = fresh();
+  confirmOnce = null;
+  present = null;
   today = null;
   todayPromise = null;
   noteShown = false;
@@ -102,8 +116,8 @@ function reset() {
 }
 
 export function open() {
-  // The shortcut came back within the 1 s after a save: start clean.
-  if (state.phase === "saved" && state.ok) reset();
+  // Each opening is a new chat (a change being sent finishes first).
+  if (startsFresh(state.phase)) reset();
   clearTimeout(closeTimer);
   box.focus();
   ensureToday();
@@ -128,6 +142,8 @@ function failure(e, message) {
 async function send() {
   const message = box.value.trim();
   if (!message) return;
+  if (isAppsCommand(message)) { box.value = ""; showApps(); return; }
+  hideApps();
   await ready;
   if (navigator.onLine === false) {
     state = { ...state, phase: "error", answer: null, note: "", line: errorLine("offline") };
@@ -159,8 +175,26 @@ async function send() {
       return;
     }
     if (log) {
-      state = { ...state, phase: "preview", pending: log };
+      showPreview({ pending: log });
+      return;
+    }
+    const apps = await connected();
+    if (!current()) return;
+    const kind = await sortLine(message, t || standInToday(), sample, apps, mine.signal);
+    if (!current()) return;
+    const onText = (text) => {
+      if (!current() || typeof text !== "string") return;
+      state = { ...state, answer: { text, sources: [] } };
       draw();
+    };
+    if (kind === "action" || kind === "apps") {
+      const res = await askApps(state.history, message, sample,
+        { present: apps, mcp, readOnly: kind !== "action", onText, signal: mine.signal, today: t });
+      if (!current()) return;
+      controller = null;
+      if (res.tooMany) { failure({ code: "one_action" }, message); return; }
+      if (res.change) { showPreview({ change: res.change, answer: null }); return; }
+      finishAnswer(message, { text: res.text, sources: [] }, t);
       return;
     }
     const answer = await askQuestion(state.history, message, sample, {
@@ -173,13 +207,7 @@ async function send() {
       },
     });
     if (!current()) return;
-    const firstOfOpening = state.history.length === 0;
-    const history = [...state.history, { role: "user", content: message }, { role: "assistant", content: answer.text }];
-    let note = "";
-    if (!t && firstOfOpening && !noteShown) { note = errorLine("dailyos"); noteShown = true; }
-    state = { ...state, phase: "answer", history, answer, note, line: "" };
-    controller = null;
-    draw();
+    finishAnswer(message, answer, t);
   } catch (e) {
     if (!current()) return;
     controller = null;
@@ -187,28 +215,84 @@ async function send() {
   }
 }
 
-async function confirm() {
-  if (state.phase !== "preview") return;
-  const log = state.pending;
+function finishAnswer(message, answer, t) {
+  {
+    const firstOfOpening = state.history.length === 0;
+    const history = [...state.history, { role: "user", content: message }, { role: "assistant", content: answer.text }];
+    let note = "";
+    if (!t && firstOfOpening && !noteShown) { note = errorLine("dailyos"); noteShown = true; }
+    state = { ...state, phase: "answer", history, answer, note, line: "" };
+    controller = null;
+    draw();
+  }
+}
+
+// Which connectors are there, asked once per bar; dailyOS is assumed on failure.
+async function connected() {
+  if (!mcp) return [];
+  if (present) return present;
+  try { present = presentServers(await mcp.listTools()); appsChecked = true; } catch { present = ["dailyOS"]; appsChecked = false; }
+  return present;
+}
+
+let appsChecked = false;
+
+// The apps row: which apps are connected, shown on "/" or a click on the spark.
+async function showApps() {
+  await ready;
+  const list = await connected();
+  state = { ...state, apps: { chips: connectorChips(mcp ? list : []), checked: Boolean(mcp) && appsChecked } };
+  draw();
+}
+
+function hideApps() {
+  if (!state.apps) return;
+  state = { ...state, apps: null };
+  draw();
+}
+
+export function toggleApps() { if (state.apps) hideApps(); else showApps(); }
+
+function showPreview({ pending = null, change = null, answer }) {
+  const shown = { pending, change };
+  previewShownAt = performance.now();
+  confirmOnce = oneShot(() => runConfirm(shown));
+  state = { ...state, phase: "preview", pending, change, ...(answer === null ? { answer: null } : {}) };
+  controller = null;
+  draw();
+}
+
+function confirm() {
+  if (state.phase !== "preview" || !confirmOnce) return;
+  confirmOnce();
+}
+
+async function runConfirm({ pending, change }) {
   const mine = new AbortController();
   controller = mine;
   state = { ...state, phase: "saving" };
   draw();
-  const result = await saveLog(log, mcp);
+  // Never retried: a failure drops the change and the person retypes.
+  const result = change ? await confirmChange(change, mcp) : await saveLog(pending, mcp);
   if (controller !== mine) return;
   controller = null;
-  state = { ...state, phase: "saved", line: result.line, ok: result.ok, pending: null };
+  confirmOnce = null;
+  state = { ...state, phase: "saved", line: result.line, ok: result.ok, pending: null, change: null };
   draw();
-  if (result.ok) closeTimer = setTimeout(close, AUTO_CLOSE_MS);
+  if (result.ok) closeTimer = setTimeout(close, SAVED_FADE_MS);
 }
 
-function cancel() {
+// Cancel drops the change; Edit drops it too and puts the words back.
+function drop(keepWords) {
   if (state.phase !== "preview") return;
-  box.value = state.message;
-  state = { ...state, phase: "idle", pending: null };
+  confirmOnce = null;
+  box.value = keepWords ? state.message : "";
+  state = { ...state, phase: "idle", pending: null, change: null };
   draw();
   box.focus();
 }
+function cancel() { drop(false); }
+function edit() { drop(true); }
 
 async function copy(btn) {
   const text = state.answer && state.answer.text;
@@ -231,8 +315,9 @@ function onKeydown(event) {
     event.preventDefault();
     return;
   }
-  const action = keyAction({ key: event.key, metaKey: mod }, state.phase);
+  const action = keyAction(keyFromEvent(event), state.phase);
   if (!action) return;
+  if (action === "confirm" && event.timeStamp < previewShownAt) { event.preventDefault(); return; }
   event.preventDefault();
   if (action === "close") close();
   else if (action === "send") send();
@@ -361,7 +446,7 @@ async function boot(claude) {
   const onShortcut = () => {
     if (shown) { hideKeepingState(); return; }
     shown = true;
-    d.window.show().catch((e) => { shown = false; deskNote(desktopLine(e)); });
+    showBar(d).catch((e) => { shown = false; deskNote(desktopLine(e)); });
     fit(true);
     open();
   };
@@ -394,6 +479,8 @@ export function start(claude) {
   window.claude?.hot?.ready?.((d) => { box.value = d?.draft ?? ""; });
   // Listen and draw first: a slow capability never leaves a dead bar.
   document.addEventListener("keydown", onKeydown);
+  box.addEventListener("input", () => { if (isAppsCommand(box.value)) showApps(); else if (box.value) hideApps(); });
+  document.getElementById("spark")?.addEventListener("click", () => { toggleApps(); box.focus(); });
   draw();
   ready = (async () => {
     [sample, mcp] = await Promise.all([use(claude, "sample"), use(claude, "mcp")]);

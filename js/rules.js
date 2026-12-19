@@ -101,7 +101,10 @@ export function errorLine(code) {
     case "offline": return "You're offline.";
     case "dailyos": return "dailyOS isn't connected. Asking still works.";
     case "dailyos_log": return "Couldn't reach dailyOS, so nothing was logged. Try again.";
+    case "send_failed": return "Couldn't send. Nothing was sent.";
+    case "calendar_failed": return "Couldn't reach Calendar. Check it before trying again.";
     case "save_failed": return "Couldn't save to dailyOS. Check it before trying again.";
+    case "one_action": return "One action per line. Nothing was done.";
     default: return "Couldn't reach Claude. Try again.";
   }
 }
@@ -115,9 +118,47 @@ export function httpsLink(url) {
   }
 }
 
+export function keyFromEvent(e) {
+  return { key: e.key, metaKey: !!(e.metaKey || e.ctrlKey), repeat: !!e.repeat };
+}
+
 export function keyAction(key, phase) {
   if (key.key === "Escape") return phase === "saving" ? null : "close";
   if (key.key !== "Enter") return null;
-  if (key.metaKey) return phase === "preview" ? "confirm" : null;
+  if (key.metaKey) return phase === "preview" && !key.repeat ? "confirm" : null;
   return phase === "idle" || phase === "answer" || phase === "error" ? "send" : null;
 }
+
+export const SAVED_FADE_MS = 2000;
+
+// A press runs fn once; every later press (even in the same tick) is a no-op.
+export function oneShot(fn) {
+  let used = false;
+  return (...args) => { if (used) return Promise.resolve(undefined); used = true; return fn(...args); };
+}
+
+export function confirmText(change, keys) {
+  const del = change && ((change.server === "Google Calendar" && change.tool === "delete_event")
+    || (change.server === "dailyOS" && change.tool === "remove"));
+  return `${del ? "Delete" : "Confirm"} ${keys}`;
+}
+
+const KNOWN = ["Gmail", "Google Calendar", "dailyOS"];
+export function presentServers(listed) {
+  const servers = (listed && Array.isArray(listed.servers)) ? listed.servers : [];
+  return KNOWN.filter((n) => servers.some((s) => s && s.server === n && s.authStatus !== "needs_reauth"));
+}
+
+// Each opening of the bar is a new chat. Only a change that is being sent
+// survives, so its result still shows and it is never sent twice.
+export function startsFresh(phase) { return phase !== "saving"; }
+
+// The apps row: every app Balloon can use, and whether it is connected now.
+const CHIP_LABELS = { "Gmail": "Gmail", "Google Calendar": "Calendar", "dailyOS": "dailyOS" };
+export function connectorChips(present) {
+  const on = new Set(present || []);
+  return KNOWN.map((name) => ({ label: CHIP_LABELS[name] || name, on: on.has(name) }));
+}
+
+// Typing "/" alone shows the apps row instead of asking anything.
+export function isAppsCommand(text) { return String(text).trim() === "/"; }

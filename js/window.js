@@ -122,18 +122,31 @@ export async function startBar(desktop, { onShortcut, onBlur, accelerator = SHOR
   return "now";
 }
 
+// macOS can move you to the desktop (Space) where the bar's window last was,
+// bringing that desktop's apps forward. Joining every desktop right before
+// each show keeps the bar over the app you are in. A refusal still shows it.
+export async function showBar(desktop) {
+  await desktop.window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }).catch(() => {});
+  await desktop.window.show();
+}
+
+// A bar that is up changes only its height, from the bottom edge it was placed
+// at. The edge is kept, not read back from the window: a read during a resize
+// can give the old size and walk the bar down.
+export async function growBar(desktop, height, anchor) {
+  const h = Math.min(BAR.maxHeight, Math.max(BAR.height, Math.round(height)));
+  await desktop.window.setBounds({ x: anchor.x, y: anchor.bottom - h, width: BAR.width, height: h });
+}
+
 export async function fitBar(desktop, height) {
   const displays = await desktop.screen.getAllDisplays();
   const main = displays.find((d) => d.bounds.x === 0 && d.bounds.y === 0) || displays[0];
   if (!main) throw new Error("ENOTSUP: no display");
   const area = main.workArea;
   const h = Math.min(BAR.maxHeight, Math.max(BAR.height, Math.round(height)));
-  await desktop.window.setBounds({
-    x: area.x + Math.round((area.width - BAR.width) / 2),
-    y: area.y + area.height - BAR.bottomGap - h,
-    width: BAR.width,
-    height: h,
-  });
+  const anchor = { x: area.x + Math.round((area.width - BAR.width) / 2), bottom: area.y + area.height - BAR.bottomGap };
+  await desktop.window.setBounds({ x: anchor.x, y: anchor.bottom - h, width: BAR.width, height: h });
+  return anchor;
 }
 
 export async function setIcon(desktop) {
