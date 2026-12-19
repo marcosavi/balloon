@@ -19,6 +19,12 @@ export const SHORTCUT_LABEL = SHORTCUT.replace("Alt", "Option").replaceAll("+", 
 // What an option reads when the window is made without it.
 const DEFAULTS = { frame: true, transparent: false, alwaysOnTop: false, hasShadow: true, resizable: true, dragHeight: 28 };
 
+// What follows the code in "CODE: detail", if anything, for a line.
+function detail(e) {
+  const rest = String((e && e.message) || "").split(":").slice(1).join(":").trim();
+  return rest ? ` (${rest.slice(0, 80)})` : "";
+}
+
 // One line for a desktop call that rejected with "CODE: detail".
 export function desktopLine(e) {
   const code = String((e && e.message) || e || "").split(":")[0].trim();
@@ -27,7 +33,7 @@ export function desktopLine(e) {
     case "ENOTSUP": return "That isn't available right now.";
     case "ENOSYS": return "That is turned off on this Mac.";
     case "EAGAIN": return "Too many shortcuts are in use.";
-    case "EINVAL": return "The window options were refused.";
+    case "EINVAL": return `The window options were refused${detail(e)}.`;
     default: return "Couldn't set up the window.";
   }
 }
@@ -48,7 +54,16 @@ export async function ensureOptions(desktop, want) {
   const keys = new Set([...Object.keys(DEFAULTS), ...Object.keys(want)]);
   if ([...keys].every((k) => value(applied, k) === value(want, k))) return;
   optionsAsked = true;
-  const result = await desktop.window.setOptions(want);
+  let result;
+  try {
+    result = await desktop.window.setOptions(want);
+  } catch (e) {
+    // An older Claude desktop app refuses options it doesn't know, such as
+    // dragHeight. Ask again without it: the bar still works, with the strip.
+    if (!String((e && e.message) || e).startsWith("EINVAL") || !("dragHeight" in want)) throw e;
+    const { dragHeight, ...rest } = want;
+    result = await desktop.window.setOptions(rest);
+  }
   return result && result.applied;
 }
 

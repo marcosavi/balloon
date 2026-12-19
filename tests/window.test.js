@@ -73,3 +73,29 @@ test("the shortcut is Control + Option + X", async () => {
   assert.equal(SHORTCUT, "Control+Alt+X");
   assert.equal(SHORTCUT_LABEL, "Control + Option + X");
 });
+
+test("an app that refuses dragHeight gets the bar options without it", async () => {
+  const calls = [];
+  const d = { window: {
+    getOptions: async () => ({ options: {}, applied: {} }),
+    setOptions: async (o) => {
+      calls.push(o);
+      if ("dragHeight" in o) throw new Error("EINVAL: unknown option dragHeight");
+      return { applied: "now", reloading: true, options: o };
+    },
+  } };
+  assert.equal(await (await fresh())(d, BAR_OPTIONS), "now");
+  assert.equal(calls.length, 2);
+  assert.equal("dragHeight" in calls[1], false);
+  assert.equal(calls[1].transparent, true);
+});
+
+test("a refusal for another reason still reaches the bar's line, with its detail", async () => {
+  const { desktopLine } = await import("../js/window.js");
+  assert.equal(desktopLine(new Error("EINVAL: bad width")), "The window options were refused (bad width).");
+  const d = { window: {
+    getOptions: async () => ({ options: {}, applied: {} }),
+    setOptions: async () => { throw new Error("EINVAL: bad width"); },
+  } };
+  await assert.rejects((await fresh())(d, SETUP_OPTIONS), /EINVAL/);
+});
