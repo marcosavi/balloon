@@ -67,3 +67,9 @@ test("ensureOptions reports when the options only apply at the next launch", asy
 test("the bar sits flush in its window: no padding around it", () => {
   assert.doesNotMatch(/#app\s*\{[^}]*\}/.exec(css)[0], /padding/);
 });
+
+test("the shortcut is Control + Option + X", async () => {
+  const { SHORTCUT, SHORTCUT_LABEL } = await import("../js/window.js");
+  assert.equal(SHORTCUT, "Control+Alt+X");
+  assert.equal(SHORTCUT_LABEL, "Control + Option + X");
+});

@@ -1,7 +1,7 @@
 import { errorLine, keyAction } from "./rules.js";
 import { loadToday, readMessage, askQuestion, saveLog } from "./steps.js";
 import { render, contentHeight } from "./view.js";
-import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUT } from "./window.js";
+import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUT_LABEL } from "./window.js";
 
 const AUTO_CLOSE_MS = 1000;
 const FRAME_PAD = 0;  // the bar fills the window: no padding around it
@@ -270,7 +270,7 @@ function showSetup(d) {
   actions.append(go);
   card.append(
     el("h1", "", "Set up Balloon"),
-    el("p", "", `Balloon is a small bar that opens over any app when you press ${SHORTCUT.replace("Alt", "Option").replaceAll("+", " + ")}. To do that it needs two permissions, then one ok from Claude and one from dailyOS. Nothing is stored.`),
+    el("p", "", `Balloon is a small bar that opens over any app when you press ${SHORTCUT_LABEL}. To do that it needs two permissions, then one ok from Claude and one from dailyOS. Nothing is stored.`),
     lines, actions,
   );
   appEl.prepend(card);
@@ -292,7 +292,7 @@ function showSetup(d) {
     try { states = await d.permissions.state(); } catch (e) { add(desktopLine(e), "warn"); }
     const missing = [];
     if (states.overlay !== "granted") missing.push("Balloon needs permission to float over other apps.");
-    if (states.shortcuts !== "granted") missing.push(`Balloon needs permission to use ${SHORTCUT.replace("Alt", "Option").replaceAll("+", " + ")}.`);
+    if (states.shortcuts !== "granted") missing.push(`Balloon needs permission to use ${SHORTCUT_LABEL}.`);
     for (const m of missing) add(m, "warn");
     if (result.permissionError && !missing.length) add(result.permissionError, "warn");
     if (!result.claude) add(errorLine(result.claudeCode), "warn");
@@ -357,7 +357,7 @@ async function boot(claude) {
   } catch (e) {
     // The window stays up so the line can be read.
     deskNote(String(e && e.message).startsWith("EBUSY")
-      ? `${SHORTCUT.replace("Alt", "Option").replaceAll("+", " + ")} is taken by another app.`
+      ? `${SHORTCUT_LABEL} is taken by another app.`
       : desktopLine(e));
     shown = true;
     fit(true);

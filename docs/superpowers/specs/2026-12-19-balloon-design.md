@@ -21,7 +21,7 @@ Esc.
 
 ## What the first version does
 
-1. **Option + Shift + X** shows a slim one-line bar at the bottom center
+1. **Control + Option + X** shows a slim one-line bar at the bottom center
    of the main screen, on top of every app, with the cursor in it.
    Pressing it again, or Esc, hides it.
 2. **Asking**: Return sends. Claude answers, searching the web when the
@@ -173,7 +173,7 @@ Anthropic). MIT license.
   from the first version.
 - Two fixed steps per message (a quick read, then an answer only for
   questions) instead of letting Claude call tools.
-- Bottom center of the main screen; Option + Shift + X; no page-side
+- Bottom center of the main screen; Control + Option + X; no page-side
   time limit.
 - Clicking away keeps the conversation with no time limit; only Esc or
   a save ends it.
