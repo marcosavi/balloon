@@ -82,7 +82,8 @@ Esc.
 
 ## How it works
 
-**Platform.** A single `index.html` artifact installed as an app from
+**Platform.** A small artifact (`index.html`, one stylesheet and a few
+plain JavaScript modules, published from files) installed as an app from
 the Claude desktop app. No build step, no stored data (conversations
 live in memory). Capabilities:
 
@@ -92,30 +93,31 @@ live in memory). Capabilities:
 - `mcp` with one server, `dailyOS`, and two tools: `get_today`, `log`.
 - `ui: {claims: "all"}`.
 
-**Every message takes the same three steps, with no tool-calling loop**
+**Every message takes the same two steps, with no tool-calling loop**
 (see the ADR for why):
 
-1. **Sort** (`modelTier: "quick"`, `sample.json`): is this message
-   something he did, to log, or a question? Answer `"log"` or `"ask"`.
-   Only the message itself is sent.
-2. **Log** (`modelTier: "default"`, `sample.json`): the page has
-   called `get_today` once when the bar opened; Claude gets the message
-   plus today's date, weekday and habit names, and returns
-   `{text, habits_done, deep_work_minutes, date}` (text in his own
-   words, briefly; only habits that clearly match; minutes 50 or 80 or
-   none; date only if he named an earlier day, at most 30 days back). If
-   it finds nothing to log, the message is treated as `"ask"`.
-   The page checks the JSON (habit names must be in today's list,
-   minutes 50/80, date in range) and drops what doesn't fit, then shows
-   the preview **built from that checked JSON**, which is exactly the
-   `log` call Confirm will make. Confirm calls `log` through `mcp`. The
-   line after it comes from `log`'s answer (`habits_ticked`, `logged`),
-   never from what was asked; a habit asked for but not ticked is said
-   plainly.
-3. **Ask** (`modelTier: "default"`, `webSearch: true`): Claude gets
+1. **Read** (`modelTier: "quick"`, `sample.json`, about a second): the
+   page has called `get_today` once when the bar opened. Claude gets the
+   message plus today's date, weekday and habit names, and returns
+   either `{"type": "ask"}` or `{"type": "log", text, habits_done,
+   deep_work_minutes, date}` (text in his own words, briefly; only
+   habits that clearly match; minutes 50 or 80 or none; date only if he
+   named an earlier day, at most 30 days back). The page checks the JSON
+   (habit names must be in today's list, minutes 50/80, date in range)
+   and drops what doesn't fit; if nothing is left to log, the message is
+   treated as a question. It then shows the preview **built from that
+   checked JSON**, which is exactly the `log` call Confirm will make.
+   Confirm calls `log` through `mcp`. The line after it comes from
+   `log`'s answer (`habits_ticked`, `logged`), never from what was
+   asked; a habit asked for but not ticked is said plainly. The quick
+   model is enough here because the page checks every field and he
+   confirms what is shown.
+2. **Ask** (`modelTier: "default"`, `webSearch: true`): Claude gets
    the earlier questions and answers of this opening (not the logs and
    no dailyOS data), with an instruction to answer briefly. Claude
-   decides whether to search; sources are shown as links.
+   decides whether to search; sources are shown as links. This model
+   thinks before it writes, so an answer can take several seconds; the
+   bar says "Thinking…" until the first words arrive.
 
 **Instructions to Claude** (in each call, since `sample` has no memory):
 the user's own words, never invent progress, keep answers short enough
@@ -136,10 +138,12 @@ Set up button. That one click asks for both, makes a tiny `sample` call
 the normal window. Never a stored "done" flag: an Allow lasts only
 until a new version is published.
 
-**Errors** are one line in the bar, and nothing spins forever: Claude
-limit reached, Claude refused, dailyOS not connected (asking still
-works), offline, or no answer within 30 seconds (stopped, and what he
-typed stays in the box). No automatic retries.
+**Errors** are one line in the bar: Claude limit reached, Claude
+refused, dailyOS not connected (asking still works), offline, or Claude
+couldn't be reached (what he typed stays in the box). No automatic
+retries. Nothing spins forever: the platform itself ends an over-long
+call (it advises against a page-side timer, which would also count the
+time spent on a consent dialog), and Esc stops a running call.
 
 **Safety.** Everything from Claude, the web or dailyOS goes in as text
 (`textContent`), only `https://` links are links, and the only
@@ -157,7 +161,7 @@ Anthropic). MIT license.
   saved, each error) is built and checked in a browser this way.
   Publishing resets the permissions, so publish rarely.
 - **The rules in small pure functions** (`checkLog(json, today)`,
-  `previewLines(log)`, `savedLine(answer)`), tested in `dev.html`.
+  `previewLines(log)`, `savedLine(answer)`), tested with `node --test`.
 - **Then one publish, Install as app, and one round of fixes on the
   Mac** for what only the Mac shows: the floating window, the shortcut,
   Handy typing into the bar, where Handy's pill sits, and whether the
@@ -167,10 +171,10 @@ Anthropic). MIT license.
 
 - Cutting cards, menu bar icon, project/kind/source and reading dailyOS
   from the first version.
-- Three fixed steps per message (sort, log, ask) instead of letting
-  Claude call tools.
-- Bottom center of the main screen; Option + Shift + X; 30-second time
-  limit.
+- Two fixed steps per message (a quick read, then an answer only for
+  questions) instead of letting Claude call tools.
+- Bottom center of the main screen; Option + Shift + X; no page-side
+  time limit.
 - Clicking away keeps the conversation with no time limit; only Esc or
   a save ends it.
 - The name Balloon; `~/Desktop/Code & Projects/balloon`; MIT.
