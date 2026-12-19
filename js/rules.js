@@ -31,8 +31,9 @@ export function checkLog(raw, today) {
     if (found && !habits.includes(found.name)) habits.push(found.name);
   }
   const n = Number(raw.deep_work_minutes);
-  const minutes = n === 50 || n === 80 ? n : null;
-  if (!text && habits.length === 0 && minutes === null) return null;
+  // dailyOS refuses deep_work_minutes without text
+  const minutes = text && (n === 50 || n === 80) ? n : null;
+  if (!text && habits.length === 0) return null;
   return { text, habits, minutes, date: pastDate(raw.date, today && today.date) };
 }
 

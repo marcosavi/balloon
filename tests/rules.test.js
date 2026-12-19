@@ -20,6 +20,9 @@ test("checkLog", () => {
   equal(checkLog({ type: "log", text: "x", date: "2026-12-20" }, today).date, null);
   equal(checkLog({ type: "log", text: "x", date: "14/12" }, today).date, null);
   equal(checkLog({ type: "log", text: "a".repeat(2500) }, today).text.length, 2000);
+  equal(checkLog({ type: "log", text: "", deep_work_minutes: 80 }, today), null);
+  deepEqual(checkLog({ type: "log", text: "", habits_done: ["Exercise"], deep_work_minutes: 80 }, today),
+    { text: "", habits: ["Exercise"], minutes: null, date: null });
 });
 
 test("toLogArgs", () => {
