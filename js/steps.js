@@ -13,7 +13,7 @@ export async function loadToday(mcp) {
   }
 }
 
-// Today's date and weekday from the Mac, with no habits: enough for the quick
+// Today's date and weekday from the computer, with no habits: enough for the quick
 // read to tell a log from a question when dailyOS can't be reached.
 export function standInToday(now = new Date()) {
   const pad = (n) => String(n).padStart(2, "0");

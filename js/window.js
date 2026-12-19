@@ -19,9 +19,21 @@ export const CONSENT_ROOM = 280;
 export function windowHeight(content, phase) {
   return phase === "thinking" || phase === "saving" ? Math.max(content, CONSENT_ROOM) : content;
 }
-export const SHORTCUT = "Alt+Command+X";
-// How the shortcut is written for people on a Mac.
-export const SHORTCUT_LABEL = SHORTCUT.replace("Alt", "Option").replaceAll("+", " + ");
+// The shortcut per computer. On Windows a global shortcut can't use
+// Control + Alt or the Windows key, which leaves Control or Alt with Shift.
+export const SHORTCUTS = {
+  mac: { accelerator: "Alt+Command+X", label: "Option + Command + X", confirm: "⌘↩" },
+  windows: { accelerator: "Alt+Shift+X", label: "Alt + Shift + X", confirm: "Ctrl+Enter" },
+};
+
+// "win32" is Windows; everything else gets the Mac's keys.
+export function systemOf(platform) { return platform === "win32" ? "windows" : "mac"; }
+
+// Before the desktop app answers, or outside it: a guess from the browser.
+export function guessSystem(nav = globalThis.navigator) {
+  const p = (nav && ((nav.userAgentData && nav.userAgentData.platform) || nav.userAgent)) || "";
+  return /win/i.test(p) && !/darwin|mac/i.test(p) ? "windows" : "mac";
+}
 
 // What an option reads when the window is made without it.
 const DEFAULTS = { frame: true, transparent: false, alwaysOnTop: false, hasShadow: true, resizable: true, dragHeight: 28 };
@@ -38,7 +50,7 @@ export function desktopLine(e) {
   switch (code) {
     case "EPERM": return "Balloon isn't allowed to do that. Check its permissions.";
     case "ENOTSUP": return "That isn't available right now.";
-    case "ENOSYS": return "That is turned off on this Mac.";
+    case "ENOSYS": return "That is turned off on this computer.";
     case "EAGAIN": return "Too many shortcuts are in use.";
     case "EINVAL": return `The window options were refused${detail(e)}.`;
     default: return `Couldn't set up the window${detail(e)}.`;
@@ -97,12 +109,12 @@ export async function runSetup(desktop, sample, mcp) {
 
 // Resolves "next_open" when the window options were only saved for the next
 // launch (during the install): the window then stays up to say so.
-export async function startBar(desktop, { onShortcut, onBlur }) {
+export async function startBar(desktop, { onShortcut, onBlur, accelerator = SHORTCUTS.mac.accelerator }) {
   const applied = await ensureOptions(desktop, BAR_OPTIONS);
   // Without this the bar shows only on the desktop it was made on; the
   // shortcut still works, so a refusal here is not fatal.
   await desktop.window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }).catch(() => {});
-  const registered = await desktop.globalShortcut.register(SHORTCUT, onShortcut);
+  const registered = await desktop.globalShortcut.register(accelerator, onShortcut);
   if (!registered) throw new Error("EBUSY: shortcut taken");
   window.addEventListener("blur", onBlur);
   if (applied === "next_open") return "next_open";

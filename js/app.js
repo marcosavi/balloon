@@ -1,7 +1,7 @@
 import { errorLine, keyAction } from "./rules.js";
 import { loadToday, standInToday, readMessage, askQuestion, saveLog } from "./steps.js";
 import { render, contentHeight } from "./view.js";
-import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUT_LABEL, windowHeight } from "./window.js";
+import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUTS, systemOf, guessSystem, windowHeight } from "./window.js";
 
 const AUTO_CLOSE_MS = 1000;
 const FRAME_PAD = 0;  // the bar fills the window: no padding around it
@@ -15,6 +15,7 @@ const fresh = () => ({
 let state = fresh();
 let sample = null;
 let mcp = null;
+let keys = SHORTCUTS[guessSystem()];
 let canSearch = false;
 let today = null;
 let todayPromise = null;
@@ -44,7 +45,7 @@ function draw() {
   const before = root.querySelector(".answer-scroll");
   const top = before ? before.scrollTop : 0;
   root.setAttribute("aria-live", state.phase === "thinking" ? "off" : "polite");
-  render(root, state, handlers);
+  render(root, state, { ...handlers, confirmLabel: keys.confirm });
   const after = root.querySelector(".answer-scroll");
   if (after && top) after.scrollTop = top;
   fit(false);
@@ -223,12 +224,14 @@ async function copy(btn) {
 function onKeydown(event) {
   if (event.isComposing) return;
   // Return alone never confirms, not even through a focused button.
-  if ((event.key === "Enter" || event.key === " ") && !event.metaKey
+  // Command + Return on a Mac, Ctrl + Enter on Windows: either works anywhere.
+  const mod = event.metaKey || event.ctrlKey;
+  if ((event.key === "Enter" || event.key === " ") && !mod
       && (state.phase === "preview" || state.phase === "saving")) {
     event.preventDefault();
     return;
   }
-  const action = keyAction({ key: event.key, metaKey: event.metaKey }, state.phase);
+  const action = keyAction({ key: event.key, metaKey: mod }, state.phase);
   if (!action) return;
   event.preventDefault();
   if (action === "close") close();
@@ -282,7 +285,7 @@ function showSetup(d) {
   actions.append(go);
   card.append(
     el("h1", "", "Set up Balloon"),
-    el("p", "", `Balloon is a small bar that opens over any app when you press ${SHORTCUT_LABEL}. To do that it needs two permissions, then one ok from Claude and one from dailyOS. Nothing is stored.`),
+    el("p", "", `Balloon is a small bar that opens over any app when you press ${keys.label}. To do that it needs two permissions, then one ok from Claude and one from dailyOS. Nothing is stored.`),
     lines, actions,
   );
   appEl.prepend(card);
@@ -304,7 +307,7 @@ function showSetup(d) {
     try { states = await d.permissions.state(); } catch (e) { add(desktopLine(e), "warn"); }
     const missing = [];
     if (states.overlay !== "granted") missing.push("Balloon needs permission to float over other apps.");
-    if (states.shortcuts !== "granted") missing.push(`Balloon needs permission to use ${SHORTCUT_LABEL}.`);
+    if (states.shortcuts !== "granted") missing.push(`Balloon needs permission to use ${keys.label}.`);
     for (const m of missing) add(m, "warn");
     if (result.permissionError && !missing.length) add(result.permissionError, "warn");
     if (!result.claude) add(errorLine(result.claudeCode), "warn");
@@ -338,6 +341,9 @@ async function boot(claude) {
   }
   desktop = d;
   setIcon(d).catch(() => {});
+  try {
+    if (d.os && d.os.platform) { keys = SHORTCUTS[systemOf(await d.os.platform())]; draw(); }
+  } catch { /* keep the guess */ }
   let setup = false;
   try {
     setup = await needsSetup(d);
@@ -360,7 +366,7 @@ async function boot(claude) {
     open();
   };
   try {
-    const applied = await startBar(d, { onShortcut, onBlur: () => { if (shown) hideKeepingState(); } });
+    const applied = await startBar(d, { accelerator: keys.accelerator, onShortcut, onBlur: () => { if (shown) hideKeepingState(); } });
     if (applied === "next_open") {
       shown = true;
       deskNote("Quit Balloon and open it again to finish setting it up.");
@@ -369,7 +375,7 @@ async function boot(claude) {
   } catch (e) {
     // The window stays up so the line can be read.
     deskNote(String(e && e.message).startsWith("EBUSY")
-      ? `${SHORTCUT_LABEL} is taken by another app.`
+      ? `${keys.label} is taken by another app.`
       : desktopLine(e));
     shown = true;
     fit(true);

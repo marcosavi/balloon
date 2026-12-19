@@ -66,7 +66,7 @@ export function render(root, state, handlers) {
     const actions = el("div", "actions");
     actions.append(
       button("Cancel", "", handlers.onCancel, saving),
-      button(saving ? "Saving…" : "Confirm ⌘↩", "primary", handlers.onConfirm, saving),
+      button(saving ? "Saving…" : `Confirm ${handlers.confirmLabel || "⌘↩"}`, "primary", handlers.onConfirm, saving),
     );
     root.append(actions);
   }

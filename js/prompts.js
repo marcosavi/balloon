@@ -1,5 +1,5 @@
 export const ASK_RULES =
-  "You answer in a small one-line bar on a Mac. Answer briefly: one sentence or a few short lines, plain text, no Markdown, no headings. Search the web only when the question needs current facts.";
+  "You answer in a small one-line bar on the desktop. Answer briefly: one sentence or a few short lines, plain text, no Markdown, no headings. Search the web only when the question needs current facts.";
 
 export const MAX_TURNS = 10;
 

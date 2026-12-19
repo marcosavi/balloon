@@ -68,10 +68,39 @@ test("the bar sits flush in its window: no padding around it", () => {
   assert.doesNotMatch(/#app\s*\{[^}]*\}/.exec(css)[0], /padding/);
 });
 
-test("the shortcut is Option + Command + X", async () => {
-  const { SHORTCUT, SHORTCUT_LABEL } = await import("../js/window.js");
-  assert.equal(SHORTCUT, "Alt+Command+X");
-  assert.equal(SHORTCUT_LABEL, "Option + Command + X");
+test("the Mac and Windows each get a shortcut they allow", async () => {
+  const { SHORTCUTS, systemOf } = await import("../js/window.js");
+  assert.equal(SHORTCUTS.mac.accelerator, "Alt+Command+X");
+  assert.equal(SHORTCUTS.mac.label, "Option + Command + X");
+  assert.equal(SHORTCUTS.windows.accelerator, "Alt+Shift+X");
+  assert.equal(SHORTCUTS.windows.label, "Alt + Shift + X");
+  // Windows refuses Control + Alt and the Windows key in a global shortcut.
+  assert.doesNotMatch(SHORTCUTS.windows.accelerator, /Command|Super|Meta|Control\+Alt|Alt\+Control/);
+  assert.equal(systemOf("win32"), "windows");
+  assert.equal(systemOf("darwin"), "mac");
+  assert.equal(systemOf(undefined), "mac");
+});
+
+test("outside the app the system is guessed from the browser", async () => {
+  const { guessSystem } = await import("../js/window.js");
+  assert.equal(guessSystem({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }), "windows");
+  assert.equal(guessSystem({ userAgentData: { platform: "Windows" } }), "windows");
+  assert.equal(guessSystem({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" }), "mac");
+  assert.equal(guessSystem(undefined), "mac");
+});
+
+test("the bar registers the shortcut it is given", async () => {
+  const { startBar } = await import(`../js/window.js?${Math.random()}`);
+  const seen = [];
+  const d = { window: {
+    getOptions: async () => ({ options: {}, applied: {} }),
+    setOptions: async () => ({ applied: "now" }),
+    setVisibleOnAllWorkspaces: async () => {},
+    hide: async () => {},
+  }, globalShortcut: { register: async (a) => { seen.push(a); return true; } } };
+  globalThis.window ??= { addEventListener() {} };
+  await startBar(d, { accelerator: "Alt+Shift+X", onShortcut() {}, onBlur() {} });
+  assert.deepEqual(seen, ["Alt+Shift+X"]);
 });
 
 test("an app that refuses dragHeight gets the bar options without it", async () => {
