@@ -85,3 +85,8 @@ test("keyAction", () => {
   equal(keyAction(k("Escape"), "saving"), null);
   for (const p of ["idle", "answer", "error", "preview", "saved"]) equal(keyAction(k("Escape"), p), "close");
 });
+
+test("a log dailyOS can't take says nothing was logged", async () => {
+  const { errorLine } = await import("../js/rules.js");
+  equal(errorLine("dailyos_log"), "Couldn't reach dailyOS, so nothing was logged. Try again.");
+});

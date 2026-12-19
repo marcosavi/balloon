@@ -104,3 +104,16 @@ test("saveLog", async () => {
   const bad = { callTool: async () => { throw { code: "upstream_error" }; } };
   deepEqual(await saveLog(log, bad), { line: errorLine("save_failed"), ok: false });
 });
+
+test("the stand-in today has the Mac's date and weekday and no habits", async () => {
+  const { standInToday } = await import("../js/steps.js");
+  deepEqual(standInToday(new Date(2026, 11, 19, 9)), { date: "2026-12-19", weekday: "Saturday", habits: [] });
+});
+
+test("without dailyOS the quick read still spots a log", async () => {
+  const { standInToday, readMessage } = await import("../js/steps.js");
+  const sample = { json: async () => ({ type: "log", text: "Study cognitive psychology" }) };
+  const log = await readMessage("Study cognitive psychology", standInToday(), sample);
+  equal(log.text, "Study cognitive psychology");
+  deepEqual(log.habits, []);
+});

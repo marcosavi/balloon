@@ -1,5 +1,5 @@
 import { errorLine, keyAction } from "./rules.js";
-import { loadToday, readMessage, askQuestion, saveLog } from "./steps.js";
+import { loadToday, standInToday, readMessage, askQuestion, saveLog } from "./steps.js";
 import { render, contentHeight } from "./view.js";
 import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUT_LABEL, windowHeight } from "./window.js";
 
@@ -78,7 +78,11 @@ function fit(force) {
 function ensureToday() {
   if (!mcp) return Promise.resolve(null);
   if (!todayPromise) {
-    const mine = loadToday(mcp).then((t) => { if (todayPromise === mine) today = t; return t; });
+    // A failed read isn't kept: the next message tries dailyOS again.
+    const mine = loadToday(mcp).then((t) => {
+      if (todayPromise === mine) { today = t; if (!t) todayPromise = null; }
+      return t;
+    });
     todayPromise = mine;
   }
   return todayPromise;
@@ -143,8 +147,16 @@ async function send() {
   try {
     const t = await ensureToday();
     if (!current()) return;
-    const log = await readMessage(message, t, sample, mine.signal);
+    const log = await readMessage(message, t || standInToday(), sample, mine.signal);
     if (!current()) return;
+    if (log && !t) {
+      // It's a log, but dailyOS can't be reached: say so, keep the words.
+      state = { ...state, phase: "error", answer: null, line: errorLine("dailyos_log") };
+      if (!box.value) box.value = message;
+      draw();
+      controller = null;
+      return;
+    }
     if (log) {
       state = { ...state, phase: "preview", pending: log };
       draw();

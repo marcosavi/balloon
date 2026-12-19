@@ -13,6 +13,15 @@ export async function loadToday(mcp) {
   }
 }
 
+// Today's date and weekday from the Mac, with no habits: enough for the quick
+// read to tell a log from a question when dailyOS can't be reached.
+export function standInToday(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
+  return { date, weekday, habits: [] };
+}
+
 export async function readMessage(message, today, sample, signal) {
   if (!today) return null;
   try {

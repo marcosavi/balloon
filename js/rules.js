@@ -100,6 +100,7 @@ export function errorLine(code) {
     case "session_expired": return "Sign in to Claude again.";
     case "offline": return "You're offline.";
     case "dailyos": return "dailyOS isn't connected. Asking still works.";
+    case "dailyos_log": return "Couldn't reach dailyOS, so nothing was logged. Try again.";
     case "save_failed": return "Couldn't save to dailyOS. Check it before trying again.";
     default: return "Couldn't reach Claude. Try again.";
   }
