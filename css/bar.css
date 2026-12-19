@@ -1,7 +1,8 @@
 /* Claude's palette: warm neutrals and its clay accent. Dark by default,
-   light when the Mac is set to light. */
+   light when the Mac is set to light.
+   No color-scheme on the root: a dark one paints the whole window black,
+   and the window can be taller than the bar. It goes on the bar instead. */
 :root {
-  color-scheme: dark light;
   --bg: #30302e;        /* the bar, like Claude's message box */
   --raised: #3a3a37;    /* buttons, source chips */
   --raised-hover: #454541;
@@ -32,6 +33,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; }
+.bar, .aside, .desk-note, body.setup { color-scheme: dark light; }
 body {
   font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
   color: var(--text);

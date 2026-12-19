@@ -99,3 +99,9 @@ test("a refusal for another reason still reaches the bar's line, with its detail
   } };
   await assert.rejects((await fresh())(d, SETUP_OPTIONS), /EINVAL/);
 });
+
+test("nothing paints the window behind the bar", () => {
+  const root = /:root\s*\{[^}]*\}/.exec(css)[0];
+  assert.doesNotMatch(root, /color-scheme/);
+  assert.match(css, /html, body \{[^}]*background: transparent/);
+});
