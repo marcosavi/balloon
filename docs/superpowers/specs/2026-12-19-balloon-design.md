@@ -1,286 +1,176 @@
-# Balloon: a one-line Claude bar for the Mac
+# Balloon: a one-line Claude bar for the Mac (first version)
 
 Date: 2026-12-19. Status: design, nothing built yet.
+The build choices are recorded in `docs/adr/0001-simple-first-version.md`.
 
 ## Why
 
-Marco wants to ask Claude something, or have it act in dailyOS, without
-leaving the app he is in. Today he has to switch to the Claude window,
-which breaks his focus. Handy (his dictation app) shows the feel he wants: press a
-shortcut, a small bar shows up, you get your answer, and it goes away.
-He wants it simple, in its own repository apart from dailyOS
-(scoreboard), and open source so other people can use it too.
+Marco wants to ask Claude something, or log something in dailyOS,
+without leaving the app he is in. Today he has to switch to the Claude
+window, which breaks his focus. Handy (his dictation app) shows the
+feel he wants: press a shortcut, a small bar shows up, you're done, it
+goes away. He wants it simple, in its own repository apart from dailyOS
+(scoreboard), open source, and this first version **quick to build,
+reliable and as small as it can be**.
 
-Success: he presses a shortcut, types or says (through Handy) "ran 5 km
-and finished the deck", presses Confirm, and is back in his app a second
-later, with it logged in dailyOS. Or he asks "when is the Lisbon
-marathon?", reads the answer with its source, and presses Esc.
+Success: he presses the shortcut, types or says (through Handy) "ran
+5 km, 80 minutes on the deck", presses Confirm, and is back in his app a
+second later with it logged and Exercise ticked. Or he asks "when is
+the Lisbon marathon?", reads the answer with its source, and presses
+Esc.
 
-## Goals
+## What the first version does
 
-- A slim one-line bar that a global shortcut opens over any app, with
-  the cursor ready to type.
-- Answers to questions, with web search when the question needs current
-  facts, and the sources shown as links.
-- Actions in dailyOS: log what was done, tick habits and move kanban
-  cards, each saved only after a Confirm.
-- Follow-ups in the same bar, remembered until Esc (or until the bar has
-  been hidden for about 5 minutes; see "Leaving").
-- Typing by voice works through Handy, which types into the bar like any
-  text field. Balloon itself does nothing for voice.
+1. **Option + Shift + X** shows a slim one-line bar at the bottom center
+   of the main screen, on top of every app, with the cursor in it.
+   Pressing it again, or Esc, hides it.
+2. **Asking**: Return sends. Claude answers, searching the web when the
+   question needs current facts. The answer streams into the bar, which
+   grows upward to fit (up to a cap, then it scrolls), with a Copy
+   button and the sources as links. Follow-up questions see the earlier
+   ones.
+3. **Logging to dailyOS**: when the message says what he did, the bar
+   shows exactly what will be saved, every field on its own line, with
+   Cancel and Confirm (a click or Cmd + Return; Return alone never
+   confirms). Confirm saves it, shows what dailyOS says it saved ("Logged
+   · ticked Exercise · 80 min deep work ✓"), and the bar hides itself a
+   second later.
+4. **Esc** hides the bar and ends the conversation; the next opening
+   starts fresh. Clicking away only hides it: the shortcut brings it back
+   as it was.
+5. **Setup**: the first time (and again after an update, when the
+   platform asks again), the window shows normally with one Set up
+   button that asks for every permission. Then it becomes the hidden
+   bar.
 
-## Non-goals
+```
+            ┌──────────────────────────────────────┐
+            │ ✦  Ask, or tell dailyOS what you did │
+            └──────────────────────────────────────┘
 
-- Nothing on the Mac itself: no files, no commands, no other apps.
-- No connector except dailyOS: no Gmail, Calendar, Drive, Docs or
-  Cloudflare.
-- No saved chats: nothing goes to the Claude history, and Claude's
-  memory isn't used.
-- No balloon or anything else staying on screen.
-- No voice input of its own.
-- No settings screen beyond what setup needs.
+            ┌──────────────────────────────────────┐
+            │ Log  ran 5 km, 80 minutes on the deck│
+            │ Tick Exercise                        │
+            │ Deep work  80 min                    │
+            │                  [Cancel] [Confirm ⌘↩]│
+            └──────────────────────────────────────┘
+```
+
+## Not in the first version (later, if it earns it)
+
+- Moving or adding kanban cards (`update_task`). It's the riskiest save:
+  a title that doesn't match makes a new card.
+- Reading dailyOS in answers ("what did I do today?"), `recall`, and
+  deleting anything (`remove`).
+- A log's kind, project, source link or library item. The first version
+  logs a progress entry to General with habits, deep work minutes and a
+  date; everything else waits.
+- The menu bar icon (one fewer permission; the Dock tile opens the
+  window).
+- Anything on the Mac itself, any other connector, saved chats, a
+  balloon that stays on screen, its own voice input, settings, a
+  changeable shortcut or position, more than the main screen.
 
 ## Anti-goals (it fails even if it works)
 
-- It saves something to dailyOS that the user didn't confirm.
-- It gets in the way: it stays on screen, steals the keyboard when it
-  isn't open, or needs clicks to dismiss.
-- It grows into a full chat app. If a feature needs a second screen, it
-  doesn't belong here.
+- It saves something to dailyOS that he didn't confirm, or shows as
+  saved something that wasn't.
+- It gets in the way: stays on screen, takes the keyboard when it isn't
+  open, or needs clicks to dismiss.
+- It grows into a full chat app.
 - It suggests Anthropic made or endorses it.
 
-## Constraints
+## How it works
 
-- **Platform: an artifact installed as an app from the Claude desktop app**
-  (the `desktop` capability). A single `index.html`, no build step.
-  The capabilities and permissions it uses:
-  - `desktop`, with the manifest permissions `overlay` (a frameless,
-    transparent window that stays on top), `shortcuts` (the global
-    shortcut) and `menu-bar` (the menu bar icon). Not `full-access`:
-    it must not get it, and having it would also turn off web search.
-  - `sample` with `webSearch: true`: it asks Claude on the user's own
-    plan, using the `default` model tier (never `quick` for answers),
-    with `cache: false`.
-  - `mcp` with exactly one server, `dailyOS` (the connector's display
-    name), and exactly the tools `get_today`, `log`, `update_task`.
-  - `ui: {claims: "all"}`, so the platform's Share/Comment row doesn't show.
-- **Shortcut: Option + Shift + X.** A global shortcut needs two modifiers
-  plus a key, so Option + X (first idea) is refused. This doesn't clash
-  with Claude's "Message Claude from anywhere".
-- **Web search and tools can't be in the same `sample` call.** A question
-  that needs the web and a dailyOS action go through separate calls
-  (see "Left to the builder").
-- **Permissions can only be asked after a click**, and a call that
-  asks rejects while the window is hidden. Setup has to happen in a
-  visible window, with a button.
-- **Changing window options rebuilds the window and reloads the page.**
-  The page must always pass the same options once set, or it reloads
-  forever.
-- **Shortcuts and the menu bar icon end when the window closes or the page
-  reloads.** The bar hides; it never closes. The page sets up the
-  shortcut and the menu bar icon on every load.
-- **Outsiders get no connectors.** Someone who opens Marco's copy gets
-  `mcp` as `null`, so each person installs their own copy from the
-  source (README).
-- **Name.** It can't use "Claude" in its name (Anthropic's trademark
-  rules for other people's products). Working name: **Balloon**. The app's
-  name is the page's `<title>`, so the title is "Balloon".
-- Anything from Claude, the web or dailyOS goes into the page as text
-  (`textContent`), never as HTML; only `https://` links are shown as links.
+**Platform.** A single `index.html` artifact installed as an app from
+the Claude desktop app. No build step, no stored data (conversations
+live in memory). Capabilities:
 
-## Approaches considered
+- `desktop` with the manifest permissions `overlay` and `shortcuts`
+  only. Never `full-access` (it would also switch off web search).
+- `sample` with `webSearch: true`, `cache: false`.
+- `mcp` with one server, `dailyOS`, and two tools: `get_today`, `log`.
+- `ui: {claims: "all"}`.
 
-1. **Artifact installed through Claude (chosen).** Simplest to build,
-   runs on the user's Claude plan, web search and the dailyOS connector
-   work with no sign-in code. It runs only inside the Claude desktop
-   app, and each person installs their own copy.
-2. **Native Mac app on the Claude API.** A real downloadable app, but
-   each user needs an API key and pays per use, and it can't use
-   Claude's connectors: it would have to sign in to dailyOS (and any other
-   app) itself. Not simple.
-3. **A Mac app that drives the Claude Code command line.** Turned down:
-   apps made by others may not use a Claude plan's sign-in without
-   Anthropic's approval, and Claude Code can act on the Mac, which is
-   a non-goal.
+**Every message takes the same three steps, with no tool-calling loop**
+(see the ADR for why):
 
-Marco picked 1.
+1. **Sort** (`modelTier: "quick"`, `sample.json`): is this message
+   something he did, to log, or a question? Answer `"log"` or `"ask"`.
+   Only the message itself is sent.
+2. **Log** (`modelTier: "default"`, `sample.json`): the page has
+   called `get_today` once when the bar opened; Claude gets the message
+   plus today's date, weekday and habit names, and returns
+   `{text, habits_done, deep_work_minutes, date}` (text in his own
+   words, briefly; only habits that clearly match; minutes 50 or 80 or
+   none; date only if he named an earlier day, at most 30 days back). If
+   it finds nothing to log, the message is treated as `"ask"`.
+   The page checks the JSON (habit names must be in today's list,
+   minutes 50/80, date in range) and drops what doesn't fit, then shows
+   the preview **built from that checked JSON**, which is exactly the
+   `log` call Confirm will make. Confirm calls `log` through `mcp`. The
+   line after it comes from `log`'s answer (`habits_ticked`, `logged`),
+   never from what was asked; a habit asked for but not ticked is said
+   plainly.
+3. **Ask** (`modelTier: "default"`, `webSearch: true`): Claude gets
+   the earlier questions and answers of this opening (not the logs and
+   no dailyOS data), with an instruction to answer briefly. Claude
+   decides whether to search; sources are shown as links.
 
-## How it behaves (decided with Marco)
+**Instructions to Claude** (in each call, since `sample` has no memory):
+the user's own words, never invent progress, keep answers short enough
+for a small bar.
 
-**Opening.** Option + Shift + X (or Open in the menu bar icon's menu)
-shows a slim one-line bar at the bottom center of the screen, above the
-Dock, on top of every app, on every desktop and over full-screen apps.
-The cursor is in it. Handy's recording pill probably also shows at the
-bottom of the screen, which would cover the bar while he dictates:
-check where Handy's pill sits, and if they overlap, put the bar high
-enough to clear it (or at the top of the screen).
+**Window.** Frameless, transparent, always on top, on every desktop and
+over full-screen apps (`setVisibleOnAllWorkspaces` with
+`visibleOnFullScreen`). Bottom center of the main screen's work area,
+placed with `setBounds`, grown upward as the answer grows. The window
+options are set once and always the same (changing them reloads the
+page). The bar hides and never closes, since closing would end the
+shortcut. The shortcut and window are set up on every load.
 
-```
-            ┌──────────────────────────────────────┐
-            │ ✦  Ask or tell dailyOS…              │
-            └──────────────────────────────────────┘
-```
+**Setup.** On every load, `desktop.permissions.state()` decides: if
+`overlay` or `shortcuts` isn't granted, show the normal window with a
+Set up button. That one click asks for both, makes a tiny `sample` call
+(Claude's consent) and a `get_today` call (dailyOS's consent), all in
+the normal window. Never a stored "done" flag: an Allow lasts only
+until a new version is published.
 
-**Asking.** Return sends. While Claude works the bar shows that it's
-thinking. The answer streams in; the bar grows upward just enough to
-show it (up to a cap, then it scrolls), with a Copy button and, when it
-searched, the sources as links. The line under it takes a follow-up,
-and Claude sees the conversation so far.
+**Errors** are one line in the bar, and nothing spins forever: Claude
+limit reached, Claude refused, dailyOS not connected (asking still
+works), offline, or no answer within 30 seconds (stopped, and what he
+typed stays in the box). No automatic retries.
 
-```
-            ┌──────────────────────────────────────┐
-            │ The Lisbon marathon is on 18 Oct.    │
-            │ ⧉ Copy      runlisbon.com            │
-            │ ✦  Ask a follow-up…                  │
-            └──────────────────────────────────────┘
-```
+**Safety.** Everything from Claude, the web or dailyOS goes in as text
+(`textContent`), only `https://` links are links, and the only
+dailyOS write is a `log` call after Confirm.
 
-**Acting in dailyOS.** When Claude wants to save something (`log` or
-`update_task`), the page doesn't send it: it holds it, and tells Claude
-the save is waiting for the user, not done. When Claude's turn ends,
-the bar shows every waiting save from that message, one line each, in
-plain words ("Log 'ran 5 km, finished the deck', tick Exercise" /
-"Move 'Pitch deck' to Done"), with one Cancel and one Confirm for all of
-them. Nothing reaches dailyOS before Confirm. Reading (`get_today`)
-needs no Confirm.
+**Name.** Balloon (it can't use "Claude"; README says it isn't made by
+Anthropic). MIT license.
 
-- **The preview is built by the page from the exact arguments that will
-  be sent**, never from Claude's description of them, and it shows
-  every field that is set: the text, the kind if not progress, the
-  project, the habits, the date if not today ("for Monday 14 Dec"),
-  deep work minutes, a source's title and link, a library item and
-  "finished". What is confirmed is exactly what is sent.
-- **A card is named by its id.** `update_task` with only a title adds a
-  new card when none matches, so a misheard title would make a card.
-  Claude is told to take the card's `id` from `get_today`; a save with
-  no id is shown as "Add new card 'X' to <column>", never as a move.
-- **What the bar says afterwards comes from dailyOS's answer**, not
-  from what was asked: the habits `log` reports in `habits_ticked`,
-  "project not found, saved to General" on `project_not_found`, nothing
-  about an entry when `logged` is false, and the card's column and
-  place from `update_task`'s answer. A habit that was asked for but not
-  ticked is said plainly ("Exercise wasn't ticked").
-- Confirm sends them in order. If all worked, the bar shows that line
-  with ✓ and closes itself about a second later. If one fails, the bar
-  says which, shows the ones that worked as done, and stays open.
-  Cancel drops them all, tells Claude the user said no, and the bar
-  stays open.
+## Building it quickly and reliably
 
-Confirm is a click or **Cmd + Return**; Return alone never confirms, so
-a stray Return or text typed by Handy can't save anything.
+- **Develop against a stand-in first.** A `dev.html` in the repo (never
+  published) loads `index.html`'s code with a fake `claude.use` that
+  returns canned answers for `sample`, `get_today` and `log`, including
+  failures. Every state (setup, empty, thinking, answer, preview,
+  saved, each error) is built and checked in a browser this way.
+  Publishing resets the permissions, so publish rarely.
+- **The rules in small pure functions** (`checkLog(json, today)`,
+  `previewLines(log)`, `savedLine(answer)`), tested in `dev.html`.
+- **Then one publish, Install as app, and one round of fixes on the
+  Mac** for what only the Mac shows: the floating window, the shortcut,
+  Handy typing into the bar, where Handy's pill sits, and whether the
+  keyboard goes back to his app after Esc.
 
-**Leaving.** Esc closes the bar and ends the conversation, and so does
-a confirmed save: the next opening starts fresh. There's no New chat
-button. The keyboard should go back to the app the user was in.
+## Calls made by Claude (check these)
 
-**Clicking away** (another app, a source link that opens the browser)
-hides the bar but keeps the conversation, and any save waiting for
-Confirm, for about 5 minutes: the shortcut within that time brings the
-bar back as it was. A waiting save is never sent unless the user comes
-back and confirms it. After 5 minutes everything is dropped and the
-next opening starts fresh.
-
-**Errors** are one line in the bar, never a spinner that never ends:
-the Claude limit is reached (try again later; no automatic retry
-loop), using Claude was refused, dailyOS isn't connected (it can still
-answer questions), no internet, and Claude not answering within a time
-limit (the request is stopped, the line says so, and what was typed
-stays in the box).
-
-**Menu bar icon.** Open, and Quit. The page can't end the app itself,
-so Quit closes its window: the shortcut and the icon stop until the app
-is opened again from the Dock or Launchpad (the README says so).
-
-**Setup.** After Install as app, the window shows normally with a
-short explanation and a Set up button. That one click asks, in the
-normal window, for everything: the floating window, the shortcut, the
-menu bar icon, using Claude (a first tiny `sample` call) and the
-dailyOS connector (a `get_today` call). Nothing is first asked inside
-the bar, where a dialog may not fit. Then the app becomes the hidden
-bar.
-
-Whether setup is needed is read on every load from
-`desktop.permissions.state()`, never from a stored "done" flag: an
-Allow lasts only until a newer published version of the app loads, so
-after every update the setup screen comes back when a permission is
-back at "prompt", instead of the shortcut silently not working. A
-refused permission is shown as what doesn't work (for example
-"dailyOS isn't connected: it can still answer questions"), with a
-button to open the app's Permissions, instead of failing whole.
-
-**What it tells Claude.** Write dailyOS entries briefly in the user's
-own words, never invent progress, use `get_today` for the exact names
-of habits and cards and always pass a card's `id`, treat a save as
-waiting for the user (never say it's done), and keep answers short
-enough for a small bar.
-
-## Calls made by Claude (not discussed with Marco; check these)
-
-- The name Balloon, and the folder
-  `~/Desktop/Code & Projects/balloon` as its own git repository, MIT
-  license, to be pushed to a public GitHub repository later.
-- Option + Shift + X as the shortcut, not changeable in the first
-  version.
-- Bottom center above the Dock as the position (moved up or to the top
-  if Handy's pill is there), not draggable.
-- Clicking away hides the bar and keeps the conversation for about 5
-  minutes; Esc ends it at once.
-- Confirm before every dailyOS write, including a plain log: one
-  Confirm for all the saves one message asks for, by click or
-  Cmd + Return, never Return alone.
-- Web searches get only a question Claude writes for them, never the
-  conversation or dailyOS data.
-- Quit closes the window, which stops the shortcut until the app is
-  opened again.
-- `get_today`, `log` and `update_task` as the dailyOS tools; `recall`
-  and `remove` left out (no reading of old entries, no deleting).
-- A quiet thinking indicator, plain-text answers (line breaks and
-  links only, no Markdown formatting) and a cap on the answer's height.
-- Nothing stored at all: setup is read from the permissions, and
-  conversations live only in memory.
-
-## Left to the builder
-
-- **How search and actions share a conversation**, given they can't be
-  in one `sample` call. Two ways: (a) the main call has the dailyOS
-  tools plus a page tool `search_web` whose `execute` makes its own
-  `sample` call with `webSearch: true` and returns the answer and
-  sources; or (b) a `quick`-tier call first sorts each message into
-  search, dailyOS or plain answer. Try (a) first; if a `sample` call
-  from inside a tool is refused, use (b). The main call carries the
-  whole conversation. **The search call never does** (Claude's call):
-  search terms can reach outside search providers, so it gets only one
-  self-contained question that Claude writes for it (in (a), the
-  `search_web` tool's input; in (b), a rewrite step), and never dailyOS
-  data (`get_today` results, entries, habit or card names). Follow-ups
-  keep their context because Claude writes the question with the
-  conversation in view.
-- The window mechanics: frameless and transparent window options,
-  placing and growing the bar with `screen.getAllDisplays()` work areas
-  and `window.setBounds`/`place`, `setVisibleOnAllWorkspaces` with
-  `visibleOnFullScreen`, and hiding after Esc.
-- The app icon (drawn on a canvas, `app.dock.setIcon`) and a black
-  template menu bar icon.
-- The look: dark, calm, readable at a glance; like Handy's overlay, not
-  like dailyOS's pages.
-- A dev stand-in for `claude.use` so the bar's states can be tested in
-  a browser, and what to test there.
-- README: what it is, that it's not made by Anthropic, how to add your
-  own copy to Claude (publish the file as an artifact with these
-  capabilities, then Install as app) and connect dailyOS.
-
-## Can only be checked on Marco's Mac
-
-**Check first, before the plan** (a throwaway test of about 30 minutes,
-only with Marco's yes): whether a `sample` call works from inside a
-tool's `execute` (option (a) above), whether the keyboard goes back to
-the previous app when the bar hides, and whether permission dialogs
-show over a frameless floating window. Each answer can change the
-design.
-
-- The floating window, transparency and staying on top over full-screen
-  apps.
-- The shortcut opening the bar with the keyboard in it, and Handy typing
-  into it.
-- The keyboard going back to the previous app after Esc. If it doesn't,
-  decide then whether that's acceptable.
+- Cutting cards, menu bar icon, project/kind/source and reading dailyOS
+  from the first version.
+- Three fixed steps per message (sort, log, ask) instead of letting
+  Claude call tools.
+- Bottom center of the main screen; Option + Shift + X; 30-second time
+  limit.
+- Clicking away keeps the conversation with no time limit; only Esc or
+  a save ends it.
+- The name Balloon; `~/Desktop/Code & Projects/balloon`; MIT.
