@@ -4,7 +4,7 @@ import { render, contentHeight } from "./view.js";
 import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUT } from "./window.js";
 
 const AUTO_CLOSE_MS = 1000;
-const FRAME_PAD = 20; // #app's 10 px padding above and below the bar
+const FRAME_PAD = 0;  // the bar fills the window: no padding around it
 const NOTE_GAP = 8;   // .desk-note's bottom margin
 
 const fresh = () => ({
@@ -348,7 +348,11 @@ async function boot(claude) {
     open();
   };
   try {
-    await startBar(d, { onShortcut, onBlur: () => { if (shown) hideKeepingState(); } });
+    const applied = await startBar(d, { onShortcut, onBlur: () => { if (shown) hideKeepingState(); } });
+    if (applied === "next_open") {
+      shown = true;
+      deskNote("Quit Balloon and open it again to finish setting it up.");
+    }
     fit(true);
   } catch (e) {
     // The window stays up so the line can be read.

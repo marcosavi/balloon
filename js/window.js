@@ -2,19 +2,20 @@
 // Every function takes the `desktop` namespace so it can be driven by a fake.
 import { loadToday } from "./steps.js";
 
-export const BAR = { width: 560, height: 56, maxHeight: 420, bottomGap: 96 };
+export const BAR = { width: 560, height: 50, maxHeight: 420, bottomGap: 96 }; // height: the input row (48) and its border
 // Space the bar needs besides the answer: panel padding and borders, sources,
 // the Copy row, a note, the input row and the frame's padding.
 export const CHROME_BUDGET = 215;
 export const BAR_OPTIONS = {
+  // dragHeight 0: a frameless window otherwise keeps a 28 px drag strip on top.
   frame: false, transparent: true, alwaysOnTop: true, hasShadow: false, resizable: false,
-  width: BAR.width, height: BAR.height,
+  dragHeight: 0, width: BAR.width, height: BAR.height,
 };
 export const SETUP_OPTIONS = { width: 480, height: 360 };
 export const SHORTCUT = "Alt+Shift+X";
 
 // What an option reads when the window is made without it.
-const DEFAULTS = { frame: true, transparent: false, alwaysOnTop: false, hasShadow: true, resizable: true };
+const DEFAULTS = { frame: true, transparent: false, alwaysOnTop: false, hasShadow: true, resizable: true, dragHeight: 28 };
 
 // One line for a desktop call that rejected with "CODE: detail".
 export function desktopLine(e) {
@@ -45,7 +46,8 @@ export async function ensureOptions(desktop, want) {
   const keys = new Set([...Object.keys(DEFAULTS), ...Object.keys(want)]);
   if ([...keys].every((k) => value(applied, k) === value(want, k))) return;
   optionsAsked = true;
-  await desktop.window.setOptions(want);
+  const result = await desktop.window.setOptions(want);
+  return result && result.applied;
 }
 
 export async function runSetup(desktop, sample, mcp) {
@@ -66,15 +68,19 @@ export async function runSetup(desktop, sample, mcp) {
   return out;
 }
 
+// Resolves "next_open" when the window options were only saved for the next
+// launch (during the install): the window then stays up to say so.
 export async function startBar(desktop, { onShortcut, onBlur }) {
-  await ensureOptions(desktop, BAR_OPTIONS);
+  const applied = await ensureOptions(desktop, BAR_OPTIONS);
   // Without this the bar shows only on the desktop it was made on; the
   // shortcut still works, so a refusal here is not fatal.
   await desktop.window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }).catch(() => {});
   const registered = await desktop.globalShortcut.register(SHORTCUT, onShortcut);
   if (!registered) throw new Error("EBUSY: shortcut taken");
   window.addEventListener("blur", onBlur);
+  if (applied === "next_open") return "next_open";
   await desktop.window.hide();
+  return "now";
 }
 
 export async function fitBar(desktop, height) {
@@ -95,11 +101,11 @@ export async function setIcon(desktop) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const g = canvas.getContext("2d");
-  g.fillStyle = "#1e1e24";
+  g.fillStyle = "#262624";
   g.beginPath();
   g.roundRect(0, 0, 256, 256, 56);
   g.fill();
-  g.fillStyle = "#a99bff";
+  g.fillStyle = "#d97757";
   g.beginPath();
   // A four-point spark, like the one in the bar.
   g.moveTo(128, 44);

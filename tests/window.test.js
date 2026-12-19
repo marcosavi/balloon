@@ -50,3 +50,20 @@ test("asks at most once per load", async () => {
   await ensureOptions(d, SETUP_OPTIONS);
   assert.equal(d.calls.length, 1);
 });
+
+test("the bar window has no drag strip on top", () => {
+  assert.equal(BAR_OPTIONS.dragHeight, 0);
+  assert.equal(BAR_OPTIONS.frame, false);
+});
+
+test("ensureOptions reports when the options only apply at the next launch", async () => {
+  const d = { window: {
+    getOptions: async () => ({ options: {}, applied: {} }),
+    setOptions: async () => ({ applied: "next_open", reloading: false, options: {} }),
+  } };
+  assert.equal(await (await fresh())(d, BAR_OPTIONS), "next_open");
+});
+
+test("the bar sits flush in its window: no padding around it", () => {
+  assert.doesNotMatch(/#app\s*\{[^}]*\}/.exec(css)[0], /padding/);
+});
