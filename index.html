@@ -13,7 +13,7 @@
   {"server": "Google Calendar", "tools": ["list_events", "search_events", "create_event", "update_event", "delete_event"]},
   {"server": "dailyOS", "tools": ["get_today", "recall", "log", "update_task", "remove"]}]},
  "ui": {"claims": "all"}}</script>
-<link rel="stylesheet" href="css/bar.css">
+<link rel="stylesheet" href="css/bar.css?v=16">
 </head>
 <body>
 <main id="app" data-phase="idle">
@@ -26,7 +26,7 @@
   </section>
 </main>
 <script type="module">
-import { start } from "./js/app.js";
+import { start } from "./js/app.js?v=16";
 start(window.claude);
 </script>
 </body>
