@@ -1,6 +1,7 @@
 import { errorLine, keyAction } from "./rules.js";
 import { loadToday, readMessage, askQuestion, saveLog } from "./steps.js";
-import { render } from "./view.js";
+import { render, contentHeight } from "./view.js";
+import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUT } from "./window.js";
 
 const AUTO_CLOSE_MS = 1000;
 
@@ -21,6 +22,12 @@ let noteShown = false;
 let box = null;
 let root = null;
 let appEl = null;
+let ready = Promise.resolve();
+let desktop = null;
+let barMode = false;
+let shown = false;
+let lastFit = 0;
+let deskEl = null;
 
 let hideWindow = () => {};
 export function setHideWindow(fn) { hideWindow = typeof fn === "function" ? fn : () => {}; }
@@ -29,10 +36,36 @@ const handlers = { onConfirm: () => confirm(), onCancel: () => cancel(), onCopy:
 
 function draw() {
   appEl.dataset.phase = state.phase;
+  // A streaming answer redraws often: keep its scroll place, and don't
+  // let a screen reader read every partial version.
+  const before = root.querySelector(".answer-scroll");
+  const top = before ? before.scrollTop : 0;
+  root.setAttribute("aria-live", state.phase === "thinking" ? "off" : "polite");
   render(root, state, handlers);
+  const after = root.querySelector(".answer-scroll");
+  if (after && top) after.scrollTop = top;
+  fit(false);
+}
+
+function deskNote(line) {
+  if (!deskEl) {
+    deskEl = document.createElement("div");
+    deskEl.className = "desk-note";
+    appEl.prepend(deskEl);
+  }
+  deskEl.textContent = line;
+}
+
+function fit(force) {
+  if (!barMode || !desktop) return;
+  const height = contentHeight(root) + 20;
+  if (!force && height === lastFit) return;
+  lastFit = height;
+  fitBar(desktop, height).catch((e) => deskNote(desktopLine(e)));
 }
 
 function ensureToday() {
+  if (!mcp) return Promise.resolve(null);
   if (!todayPromise) {
     const mine = loadToday(mcp).then((t) => { if (todayPromise === mine) today = t; return t; });
     todayPromise = mine;
@@ -53,6 +86,8 @@ function reset() {
 }
 
 export function open() {
+  // The shortcut came back within the 1 s after a save: start clean.
+  if (state.phase === "saved") reset();
   clearTimeout(closeTimer);
   box.focus();
   ensureToday();
@@ -63,7 +98,8 @@ export function close() {
   hideWindow();
 }
 
-export function hideKeepingState() {}
+// Hide the window; the running call and what was typed stay.
+export function hideKeepingState() { hideWindow(); }
 
 function failure(e, message) {
   const code = e && e.code;
@@ -76,6 +112,7 @@ function failure(e, message) {
 async function send() {
   const message = box.value.trim();
   if (!message) return;
+  await ready;
   if (navigator.onLine === false) {
     state = { ...state, phase: "error", answer: null, note: "", line: errorLine("offline") };
     draw();
@@ -170,21 +207,152 @@ function onKeydown(event) {
   else if (action === "confirm") confirm();
 }
 
-export async function start(claude) {
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function actionButton(label, onClick, primary) {
+  const b = el("button", primary ? "primary" : "", label);
+  b.type = "button";
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+// Outside the installed app: offer to install or open it, above the bar.
+async function showOffer(install) {
+  const box_ = el("div", "aside");
+  appEl.prepend(box_);
+  const offer = (state) => {
+    if (state === "opened" || state === "cancelled") return; // keep the button
+    box_.replaceChildren();
+    const open = state === "installed" && typeof install.open === "function";
+    if (open || state === "available") {
+      box_.append(
+        el("span", "", "Balloon floats over your other apps once it is installed."),
+        actionButton(open ? "Open app" : "Install as app", () => {
+          install[open ? "open" : "request"]().then(offer, (e) => deskNote(desktopLine(e)));
+        }, true),
+      );
+    } else {
+      box_.append(el("span", "", "This page works only in its desktop app: install it from the Claude desktop app, then open it from your apps."));
+    }
+  };
+  try { offer(await install.state()); } catch { offer("unavailable"); }
+}
+
+function showSetup(d) {
+  document.body.classList.add("setup");
+  appEl.dataset.mode = "setup";
+  const card = el("section", "setup-card");
+  const lines = el("ul", "setup-lines");
+  const actions = el("div", "actions");
+  const go = actionButton("Set up", () => run(), true);
+  actions.append(go);
+  card.append(
+    el("h1", "", "Set up Balloon"),
+    el("p", "", `Balloon is a small bar that opens over any app when you press ${SHORTCUT.replace("Alt", "Option").replaceAll("+", " + ")}. To do that it needs two permissions, then one ok from Claude and one from dailyOS. Nothing is stored.`),
+    lines, actions,
+  );
+  appEl.prepend(card);
+  const add = (text, cls) => lines.append(el("li", cls || "", text));
+
+  async function run() {
+    go.disabled = true;
+    lines.replaceChildren();
+    const result = await runSetup(d, sample, mcp);
+    let states = {};
+    try { states = await d.permissions.state(); } catch (e) { add(desktopLine(e), "warn"); }
+    const missing = [];
+    if (states.overlay !== "granted") missing.push("Balloon needs permission to float over other apps.");
+    if (states.shortcuts !== "granted") missing.push(`Balloon needs permission to use ${SHORTCUT.replace("Alt", "Option").replaceAll("+", " + ")}.`);
+    for (const m of missing) add(m, "warn");
+    if (result.permissionError && !missing.length) add(result.permissionError, "warn");
+    if (!result.claude) add(errorLine(result.claudeCode), "warn");
+    else if (!result.dailyos) add(errorLine("dailyos"), "note");
+    const denied = [states.overlay, states.shortcuts].some((v) => v === "denied");
+    if (denied && !actions.querySelector(".manage")) {
+      const manage = actionButton("Open permissions", () => {
+        d.permissions.manage().catch((e) => add(desktopLine(e), "warn"));
+      });
+      manage.classList.add("manage");
+      actions.prepend(manage);
+    }
+    if (!missing.length && result.claude) {
+      add("Ready. Press the shortcut anywhere to open the bar.", "ok");
+      setTimeout(() => location.reload(), 1500);
+      return;
+    }
+    go.disabled = false;
+    go.textContent = "Try again";
+  }
+}
+
+async function boot(claude) {
+  const d = await use(claude, "desktop");
+  if (!d || !d.window) {
+    // Page, browser or the artifact panel: the bar works in the page itself.
+    if (d && d.install) showOffer(d.install);
+    await ready;
+    open();
+    return;
+  }
+  desktop = d;
+  setIcon(d).catch(() => {});
+  let setup = false;
+  try {
+    setup = await needsSetup(d);
+    if (setup) await ensureOptions(d, SETUP_OPTIONS);
+  } catch (e) {
+    deskNote(desktopLine(e));
+    return;
+  }
+  if (setup) { showSetup(d); return; }
+  barMode = true;
+  setHideWindow(() => {
+    shown = false;
+    d.window.hide().catch((e) => deskNote(desktopLine(e)));
+  });
+  const onShortcut = () => {
+    if (shown) { hideKeepingState(); return; }
+    shown = true;
+    d.window.show().catch((e) => { shown = false; deskNote(desktopLine(e)); });
+    fit(true);
+    open();
+  };
+  try {
+    await startBar(d, { onShortcut, onBlur: () => { if (shown) hideKeepingState(); } });
+    fit(true);
+  } catch (e) {
+    // The window stays up so the line can be read.
+    deskNote(String(e && e.message).startsWith("EBUSY")
+      ? `${SHORTCUT.replace("Alt", "Option").replaceAll("+", " + ")} is taken by another app.`
+      : desktopLine(e));
+    shown = true;
+    fit(true);
+  }
+}
+
+async function use(claude, name) {
+  try { return (claude && (await claude.use(name))) || null; } catch { return null; }
+}
+
+export function start(claude) {
   root = document.getElementById("panel");
   box = document.getElementById("box");
   appEl = document.getElementById("app");
-  const use = async (name) => {
-    try { return (claude && (await claude.use(name))) || null; } catch { return null; }
-  };
-  sample = await use("sample");
-  mcp = await use("mcp");
-  if (sample && typeof sample.limits === "function") {
-    canSearch = Boolean((await sample.limits().catch(() => null))?.webSearch);
-  }
   window.claude?.hot?.snapshot?.(() => ({ draft: box.value }));
   window.claude?.hot?.ready?.((d) => { box.value = d?.draft ?? ""; });
+  // Listen and draw first: a slow capability never leaves a dead bar.
   document.addEventListener("keydown", onKeydown);
   draw();
-  open();
+  ready = (async () => {
+    [sample, mcp] = await Promise.all([use(claude, "sample"), use(claude, "mcp")]);
+    if (sample && typeof sample.limits === "function") {
+      canSearch = Boolean((await sample.limits().catch(() => null))?.webSearch);
+    }
+  })();
+  return boot(claude);
 }

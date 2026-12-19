@@ -1,0 +1,111 @@
+// Desktop wiring: setup, window options, placement, shortcut and icon.
+// Every function takes the `desktop` namespace so it can be driven by a fake.
+import { loadToday } from "./steps.js";
+
+export const BAR = { width: 560, height: 56, maxHeight: 420, bottomGap: 96 };
+export const BAR_OPTIONS = {
+  frame: false, transparent: true, alwaysOnTop: true, hasShadow: false, resizable: false,
+  width: BAR.width, height: BAR.height,
+};
+export const SETUP_OPTIONS = { width: 480, height: 360 };
+export const SHORTCUT = "Alt+Shift+X";
+
+// What an option reads when the window is made without it.
+const DEFAULTS = { frame: true, transparent: false, alwaysOnTop: false, hasShadow: true, resizable: true };
+
+// One line for a desktop call that rejected with "CODE: detail".
+export function desktopLine(e) {
+  const code = String((e && e.message) || e || "").split(":")[0].trim();
+  switch (code) {
+    case "EPERM": return "Balloon isn't allowed to do that. Check its permissions.";
+    case "ENOTSUP": return "That isn't available right now.";
+    case "ENOSYS": return "That is turned off on this Mac.";
+    case "EAGAIN": return "Too many shortcuts are in use.";
+    case "EINVAL": return "The window options were refused.";
+    default: return "Couldn't set up the window.";
+  }
+}
+
+export async function needsSetup(desktop) {
+  const s = await desktop.permissions.state();
+  return s.overlay !== "granted" || s.shortcuts !== "granted";
+}
+
+let optionsAsked = false;
+
+// setOptions rebuilds the window and reloads the page when options differ,
+// so ask at most once per load and only when `applied` really differs.
+// Width and height are left out of the comparison: fitBar changes them.
+export async function ensureOptions(desktop, want) {
+  if (optionsAsked) return;
+  const { applied } = await desktop.window.getOptions();
+  const same = (key) => (applied && applied[key] !== undefined ? applied[key] : DEFAULTS[key])
+    === (want[key] !== undefined ? want[key] : DEFAULTS[key]);
+  const differs = Object.keys(DEFAULTS).some((k) => !same(k));
+  if (!differs) return;
+  optionsAsked = true;
+  await desktop.window.setOptions(want);
+}
+
+export async function runSetup(desktop, sample, mcp) {
+  const out = { claude: false, dailyos: false };
+  try {
+    await desktop.permissions.request(["overlay", "shortcuts"]);
+  } catch (e) {
+    out.permissionError = desktopLine(e);
+  }
+  try {
+    if (!sample) throw { code: "not_granted" };
+    await sample("Reply with the word OK.", { modelTier: "quick", cache: false });
+    out.claude = true;
+  } catch (e) {
+    out.claudeCode = (e && e.code) || "unknown";
+  }
+  out.dailyos = Boolean(await loadToday(mcp));
+  return out;
+}
+
+export async function startBar(desktop, { onShortcut, onBlur }) {
+  await ensureOptions(desktop, BAR_OPTIONS);
+  // Without this the bar shows only on the desktop it was made on; the
+  // shortcut still works, so a refusal here is not fatal.
+  await desktop.window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }).catch(() => {});
+  const registered = await desktop.globalShortcut.register(SHORTCUT, onShortcut);
+  if (!registered) throw new Error("EBUSY: shortcut taken");
+  window.addEventListener("blur", onBlur);
+  await desktop.window.hide();
+}
+
+export async function fitBar(desktop, height) {
+  const displays = await desktop.screen.getAllDisplays();
+  const main = displays.find((d) => d.bounds.x === 0 && d.bounds.y === 0) || displays[0];
+  if (!main) throw new Error("ENOTSUP: no display");
+  const area = main.workArea;
+  const h = Math.min(BAR.maxHeight, Math.max(BAR.height, Math.round(height)));
+  await desktop.window.setBounds({
+    x: area.x + Math.round((area.width - BAR.width) / 2),
+    y: area.y + area.height - BAR.bottomGap - h,
+    width: BAR.width,
+    height: h,
+  });
+}
+
+export async function setIcon(desktop) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#1e1e24";
+  g.beginPath();
+  g.roundRect(0, 0, 256, 256, 56);
+  g.fill();
+  g.fillStyle = "#a99bff";
+  g.beginPath();
+  // A four-point spark, like the one in the bar.
+  g.moveTo(128, 44);
+  g.quadraticCurveTo(138, 118, 212, 128);
+  g.quadraticCurveTo(138, 138, 128, 212);
+  g.quadraticCurveTo(118, 138, 44, 128);
+  g.quadraticCurveTo(118, 118, 128, 44);
+  g.fill();
+  await desktop.app.dock.setIcon(canvas.toDataURL("image/png"));
+}

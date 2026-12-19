@@ -58,3 +58,14 @@ button:focus-visible { outline: 2px solid #a99bff; outline-offset: 1px; }
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background .12s; }
 }
+
+/* Outside the installed app, and the setup window */
+.aside, .desk-note { margin: 0 0 8px; padding: 8px 12px; font-size: 13px; color: #d9b36a; background: #1e1e24; border: 1px solid #34343d; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.desk-note { display: block; }
+body.setup { background: #17171c; }
+#app[data-mode="setup"] { justify-content: flex-start; }
+#app[data-mode="setup"] .bar { display: none; }
+.setup-card h1 { font-size: 20px; margin: 4px 0 8px; }
+.setup-card p { margin: 0 0 12px; color: #c4c4cf; }
+.setup-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.setup-lines .warn, .setup-lines .note { color: #d9b36a; }

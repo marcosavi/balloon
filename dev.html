@@ -15,7 +15,7 @@
 </style>
 </head>
 <body>
-<div id="dev"><strong>Fake Claude</strong><div id="controls"></div><button type="button" id="clear">Clear log</button><pre id="calls"></pre></div>
+<div id="dev"><strong>Fake Claude</strong><div id="controls"></div><button type="button" id="clear">Clear log</button> <button type="button" id="fire">Shortcut</button> <button type="button" id="blur">Blur</button> <button type="button" id="reset">Reset desktop</button><pre id="calls"></pre></div>
 <main id="app" data-phase="idle">
   <section class="bar">
     <div id="panel" class="panel" aria-live="polite"></div>
@@ -31,11 +31,14 @@ import { makeFake, OPTIONS } from "./dev/fake-claude.js";
 
 const settings = Object.fromEntries(Object.entries(OPTIONS).map(([k, v]) => [k, v[0]]));
 const calls = document.getElementById("calls");
+// The log survives the reloads a fake window rebuild makes.
+calls.textContent = sessionStorage.getItem("devLog") || "";
 const note = (what, detail) => {
   calls.textContent += `${new Date().toLocaleTimeString()}  ${what}  ${JSON.stringify(detail)}\n`;
   calls.scrollTop = calls.scrollHeight;
+  sessionStorage.setItem("devLog", calls.textContent);
 };
-document.getElementById("clear").addEventListener("click", () => { calls.textContent = ""; });
+document.getElementById("clear").addEventListener("click", () => { calls.textContent = ""; sessionStorage.removeItem("devLog"); });
 
 const controls = document.getElementById("controls");
 for (const [key, values] of Object.entries(OPTIONS)) {
@@ -48,7 +51,7 @@ for (const [key, values] of Object.entries(OPTIONS)) {
   controls.append(label);
 }
 // sample and mcp are read once at start: changing them reloads the page.
-for (const key of ["sample", "mcp"]) {
+for (const key of ["sample", "mcp", "desktop"]) {
   controls.querySelectorAll("select")[Object.keys(OPTIONS).indexOf(key)]
     .addEventListener("change", (e) => { const u = new URL(location.href); u.searchParams.set(key, e.target.value); location.href = u; });
 }
@@ -57,7 +60,11 @@ for (const [key, select] of Object.keys(OPTIONS).map((k, i) => [k, controls.quer
   if (params.has(key) && OPTIONS[key].includes(params.get(key))) { select.value = params.get(key); settings[key] = select.value; }
 }
 
-start(makeFake(settings, note));
+const fake = makeFake(settings, note);
+document.getElementById("fire").addEventListener("click", () => fake.controls.shortcut?.());
+document.getElementById("blur").addEventListener("click", () => fake.controls.blur?.());
+document.getElementById("reset").addEventListener("click", () => { fake.controls.reset?.(); location.reload(); });
+start(fake);
 </script>
 </body>
 </html>
