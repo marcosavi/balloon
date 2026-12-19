@@ -1,7 +1,7 @@
 import { errorLine, keyAction } from "./rules.js";
 import { loadToday, readMessage, askQuestion, saveLog } from "./steps.js";
 import { render, contentHeight } from "./view.js";
-import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUT_LABEL } from "./window.js";
+import { needsSetup, ensureOptions, runSetup, startBar, fitBar, setIcon, desktopLine, SETUP_OPTIONS, SHORTCUT_LABEL, windowHeight } from "./window.js";
 
 const AUTO_CLOSE_MS = 1000;
 const FRAME_PAD = 0;  // the bar fills the window: no padding around it
@@ -63,7 +63,7 @@ function deskNote(line) {
 function fit(force) {
   if (!barMode || !desktop) return;
   const noteHeight = deskEl ? Math.ceil(deskEl.getBoundingClientRect().height) + NOTE_GAP : 0;
-  const height = contentHeight(root) + noteHeight + FRAME_PAD;
+  const height = windowHeight(contentHeight(root) + noteHeight + FRAME_PAD, state.phase);
   if (!force && height === lastFit) return;
   lastFit = height;
   fitBar(desktop, height).then(() => {

@@ -105,3 +105,27 @@ test("nothing paints the window behind the bar", () => {
   assert.doesNotMatch(root, /color-scheme/);
   assert.match(css, /html, body \{[^}]*background: transparent/);
 });
+
+test("the window has room for Claude's access dialog while it asks", async () => {
+  const { windowHeight, CONSENT_ROOM } = await import("../js/window.js");
+  assert.equal(windowHeight(50, "thinking"), CONSENT_ROOM);
+  assert.equal(windowHeight(50, "saving"), CONSENT_ROOM);
+  assert.equal(windowHeight(50, "idle"), 50);
+  assert.equal(windowHeight(150, "answer"), 150);
+  assert.ok(CONSENT_ROOM <= BAR.maxHeight);
+});
+
+test("set up asks Claude with web search when it's on", async () => {
+  const { runSetup } = await import("../js/window.js");
+  const seen = [];
+  const sample = async (_, o) => { seen.push(o); return { text: "OK" }; };
+  sample.limits = async () => ({ webSearch: true });
+  const desktop = { permissions: { request: async () => ({}) } };
+  await runSetup(desktop, sample, null);
+  assert.equal(seen[0].webSearch, true);
+});
+
+test("an unknown window error says what it was", async () => {
+  const { desktopLine } = await import("../js/window.js");
+  assert.equal(desktopLine(new Error("EFOO: screen asleep")), "Couldn't set up the window (screen asleep).");
+});

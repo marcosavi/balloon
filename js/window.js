@@ -12,6 +12,13 @@ export const BAR_OPTIONS = {
   dragHeight: 0, width: BAR.width, height: BAR.height,
 };
 export const SETUP_OPTIONS = { width: 480, height: 360 };
+// While Claude or dailyOS is being asked, Claude may show its own "Give this
+// artifact access?" dialog inside this window. The window grows to fit it;
+// the part above the bar is see-through.
+export const CONSENT_ROOM = 280;
+export function windowHeight(content, phase) {
+  return phase === "thinking" || phase === "saving" ? Math.max(content, CONSENT_ROOM) : content;
+}
 export const SHORTCUT = "Alt+Command+X";
 // How the shortcut is written for people on a Mac.
 export const SHORTCUT_LABEL = SHORTCUT.replace("Alt", "Option").replaceAll("+", " + ");
@@ -34,7 +41,7 @@ export function desktopLine(e) {
     case "ENOSYS": return "That is turned off on this Mac.";
     case "EAGAIN": return "Too many shortcuts are in use.";
     case "EINVAL": return `The window options were refused${detail(e)}.`;
-    default: return "Couldn't set up the window.";
+    default: return `Couldn't set up the window${detail(e)}.`;
   }
 }
 
@@ -76,7 +83,10 @@ export async function runSetup(desktop, sample, mcp) {
   }
   try {
     if (!sample) throw { code: "not_granted" };
-    await sample("Reply with the word OK.", { modelTier: "quick", cache: false });
+    // With web search when it's on, so Claude asks for that here, in the big
+    // window, and not later in the bar.
+    const limits = typeof sample.limits === "function" ? await sample.limits().catch(() => null) : null;
+    await sample("Reply with the word OK.", { modelTier: "quick", cache: false, ...(limits && limits.webSearch ? { webSearch: true } : {}) });
     out.claude = true;
   } catch (e) {
     out.claudeCode = (e && e.code) || "unknown";
