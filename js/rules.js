@@ -115,7 +115,7 @@ export function httpsLink(url) {
 }
 
 export function keyAction(key, phase) {
-  if (key.key === "Escape") return "close";
+  if (key.key === "Escape") return phase === "saving" ? null : "close";
   if (key.key !== "Enter") return null;
   if (key.metaKey) return phase === "preview" ? "confirm" : null;
   return phase === "idle" || phase === "answer" || phase === "error" ? "send" : null;

@@ -82,4 +82,6 @@ test("keyAction", () => {
   equal(keyAction(k("Enter", true), "saving"), null);
   equal(keyAction(k("Enter", true), "idle"), null);
   equal(keyAction(k("Escape"), "thinking"), "close");
+  equal(keyAction(k("Escape"), "saving"), null);
+  for (const p of ["idle", "answer", "error", "preview", "saved"]) equal(keyAction(k("Escape"), p), "close");
 });
