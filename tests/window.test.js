@@ -68,10 +68,10 @@ test("the bar sits flush in its window: no padding around it", () => {
   assert.doesNotMatch(/#app\s*\{[^}]*\}/.exec(css)[0], /padding/);
 });
 
-test("the shortcut is Control + Option + X", async () => {
+test("the shortcut is Option + Command + X", async () => {
   const { SHORTCUT, SHORTCUT_LABEL } = await import("../js/window.js");
-  assert.equal(SHORTCUT, "Control+Alt+X");
-  assert.equal(SHORTCUT_LABEL, "Control + Option + X");
+  assert.equal(SHORTCUT, "Alt+Command+X");
+  assert.equal(SHORTCUT_LABEL, "Option + Command + X");
 });
 
 test("an app that refuses dragHeight gets the bar options without it", async () => {

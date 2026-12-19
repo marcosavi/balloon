@@ -12,7 +12,7 @@ export const BAR_OPTIONS = {
   dragHeight: 0, width: BAR.width, height: BAR.height,
 };
 export const SETUP_OPTIONS = { width: 480, height: 360 };
-export const SHORTCUT = "Control+Alt+X";
+export const SHORTCUT = "Alt+Command+X";
 // How the shortcut is written for people on a Mac.
 export const SHORTCUT_LABEL = SHORTCUT.replace("Alt", "Option").replaceAll("+", " + ");
 

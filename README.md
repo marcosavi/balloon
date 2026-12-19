@@ -1,6 +1,6 @@
 # Balloon
 
-A one-line bar for the Mac. Press **Control + Option + X** in any app and a small bar appears at the bottom of the screen. Type, or dictate with an app like Handy, then press Return:
+A one-line bar for the Mac. Press **Option + Command + X** in any app and a small bar appears at the bottom of the screen. Type, or dictate with an app like Handy, then press Return:
 
 - **Ask anything.** A short answer appears with its sources, found with web search. Ask a follow-up in the same bar.
 - **Tell it what you did.** "Ran 5 km, 80 minutes on the pitch deck" shows a preview of what will be logged in [dailyOS](https://dailyos.site): the entry, the habits it ticks and the deep work minutes. Nothing is saved until you press **Confirm** (or Cmd + Return). Return alone never confirms.
@@ -43,7 +43,7 @@ See [the design](docs/superpowers/specs/2026-12-19-balloon-design.md) and [ADR 0
 3. Open the artifact and choose **Install as app**.
 4. Open Balloon and press **Set up**. Allow floating over other apps and the shortcut, then allow Balloon to use Claude and dailyOS when asked.
 
-If another app already uses Control + Option + X, Balloon says so. Free the shortcut there and reopen Balloon.
+If another app already uses Option + Command + X, Balloon says so. Free the shortcut there and reopen Balloon.
 
 **Quitting:** closing Balloon's window or quitting the app ends the shortcut. Open Balloon again to bring it back.
 
