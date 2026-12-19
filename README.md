@@ -63,7 +63,7 @@ The floating window, the shortcut and the permissions only work in the installed
 
 ### Maintainer note
 
-The author's copy is the artifact `2a5119b2-4588-4d81-9013-ffa58d77b73a`. A new version asks for the Mac permissions again, so batch changes.
+The author's copy is the artifact `611dcf71-c3d9-464e-9399-286201fff161`. A new version asks for the Mac permissions again, so batch changes.
 
 ## License
 
